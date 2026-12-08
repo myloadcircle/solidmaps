@@ -8,8 +8,10 @@ State: everything below is prepared and verified. Console work resumes at Step 2
 
 ## Done (evidence)
 - TWA project: `play/twa/` (com.google.androidbrowserhelper 2.5.0, AGP 8.5.2, Gradle 8.7, minSdk 24 / target 34)
-- AAB: `play/release/solidmaps-v1.0-vc1-release.aab` (2.4 MB) — signed, cert verified:
-  `keytool -printcert` = CN=Loadcircle Ltd, SHA256 75:93:FC:6D…6B:57 (= assetlinks.json)
+- AAB: `play/release/solidmaps-v1.0.1-release.aab` (2.4 MB) — vc1 was burned by Play, so this is a
+  fresh rebuild (versionCode = epoch minutes); signed, cert verified:
+  `keytool -printcert` = CN=Loadcircle Ltd, SHA256 75:93:FC:6D…6B:57 (= upload fingerprint in assetlinks.json)
+  · currency-gate → `RESULT: PASS`
 - Digital Asset Links: https://solidmap.app/.well-known/assetlinks.json → 200 (deployed both Pages projects)
 - Store assets: icon-512, feature graphic, 3 phone screenshots 1080x2160 (real captures of production)
 - Listing copy + Data safety answers: `play/LISTING.md`
@@ -22,7 +24,7 @@ State: everything below is prepared and verified. Console work resumes at Step 2
 
 ## Step 2 — Internal testing (do this first)
 1. Testers: create email list (owner + haulagehustle).
-2. Releases → Internal → Create new release → upload `play/release/solidmaps-v1.0-vc1-release.aab`
+2. Releases → Internal → Create new release → upload `play/release/solidmaps-v1.0.1-release.aab`
    (drag into the bundle uploader; the aab-upload-chooser kit in C:\DEV\play-console-lane\scripts
    handles the OS file dialog if needed).
 3. Release name auto-fills 1.0(1) — verify the ROW shows the new bundle (always-update-the-release rule).
@@ -38,17 +40,19 @@ State: everything below is prepared and verified. Console work resumes at Step 2
 - App content forms: paste answers from LISTING.md (privacy URL, data safety, rating questionnaire,
   ads=no, IAP=no). All rows must go green before any production send.
 
-## Step 5 — assetlinks two-step (CRITICAL for TWA fullscreen)
-Play App Signing re-signs the delivered app with a NEW key. After Step 2's upload:
-1. Console → Release → Setup → App signing → copy the **App signing key certificate SHA-256**.
-2. Append it to `public/.well-known/assetlinks.json` (keep the upload-key fingerprint too) →
-   redeploy both Pages projects → verify https://solidmap.app/.well-known/assetlinks.json shows both.
-3. Reinstall the app on device → now opens fullscreen.
+## Step 5 — assetlinks two-step (CRITICAL for TWA fullscreen) — DONE ✅
+Play App Signing re-signs the delivered app with a NEW key.
+1. App signing key SHA-256 = `6E:04:A2:47:D2:F7:8E:60:7C:0A:E3:B4:6F:E1:C2:2B:53:DD:01:43:AD:7E:5F:04:94:CD:53:C1:77:DE:7E:1B`.
+2. Appended to `public/.well-known/assetlinks.json` (upload-key fingerprint kept) → redeployed both
+   Pages projects → verified live: https://solidmap.app/.well-known/assetlinks.json shows BOTH.
+3. Remaining: reinstall the app on device → opens fullscreen. If the fingerprint ever changes, re-copy
+   it from Console → Release → Setup → App signing and repeat step 2.
 (Sideloaded/internal builds signed with the upload key keep working — both fingerprints are listed.)
 
 ## Step 6 — Production staging (owner's click)
-- Production → Create release → same AAB → countries: United Kingdom first (parking/postcode depth
-  is UK-strong; widen after Valhalla truck) → Save → "Send 1 change for review" = OWNER'S CLICK ONLY.
+- Production → Create release → same AAB → countries: **United Kingdom + Ireland** (the self-hosted
+  Valhalla engine now covers the GB+Ireland tile set, so truck routing is live for both) → Save →
+  "Send 1 change for review" = OWNER'S CLICK ONLY.
 
 ## Known gaps (documented, accepted for v1)
 - Only 3 store screenshots (minimum met); capture walk-mode + live-nav + search shots from the real

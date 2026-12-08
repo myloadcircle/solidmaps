@@ -13,3 +13,12 @@ play/twa/app/build/
 play/twa/.idea/
 play/twa/local.properties
 play/twa/gradle-build.log
+
+# graphify: transient tool state (regenerated locally)
+graphify-out/.graphify_build_state.json
+graphify-out/.graphify_labels.json.sig
+graphify-out/.graphify_labels.pending.json
+graphify-out/.graphify_partition_cache.json
+
+# graphify: dated graph snapshots (local backups, not repo deliverables)
+graphify-out/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
