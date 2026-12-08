@@ -1,6 +1,7 @@
 import type {
   GeocodeResult,
   LatLon,
+  LiveTelemetryFrame,
   ParkingResponse,
   RouteRequest,
   RouteResponse,
@@ -87,6 +88,12 @@ export const api = {
     request<RouteResponse>('/route', { method: 'POST', body: JSON.stringify(r) }),
   parking: (lat: number, lon: number) =>
     request<ParkingResponse>(`/parking?lat=${lat}&lon=${lon}`),
+  /**
+   * Live 3D UK Twin telemetry. Returns the whole fleet at `at` (unix seconds) for
+   * 48-hour playback scrubbing, or the current frame when omitted.
+   */
+  liveVehicles: (at?: number) =>
+    request<LiveTelemetryFrame>(`/live/vehicles${typeof at === 'number' ? `?at=${Math.floor(at)}` : ''}`),
   vehicleProfiles: () => request<VehicleProfile[]>('/vehicle-profile'),
   saveVehicleProfile: (p: Omit<VehicleProfile, 'id' | 'user_id'>) =>
     request<VehicleProfile>('/vehicle-profile', { method: 'POST', body: JSON.stringify(p) }),

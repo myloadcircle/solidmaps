@@ -1,6 +1,9 @@
 import type {
   FuelType,
   LatLon,
+  LiveTelemetryFrame,
+  LiveTwinVehicle,
+  LiveTwinVehicleKind,
   Mode,
   ParkingResponse,
   ParkingZone,
@@ -1087,6 +1090,135 @@ async function handleFeedback(request: Request, env: Env): Promise<Response> {
   return json({ ok: true }, 200, env);
 }
 
+/** Cadence of the Live 3D UK Twin feed, in seconds. */
+const LIVE_TICK_SECONDS = 15;
+/** Playback window the feed keeps history for, in seconds (48 hours). */
+const LIVE_WINDOW_SECONDS = 48 * 3600;
+
+/** A straightforward UK corridor the synthetic fleet ping-pongs along. */
+interface LiveCorridor {
+  id: string;
+  label: string;
+  kind: LiveTwinVehicleKind;
+  /** Endpoints as [lat, lon]. */
+  a: [number, number];
+  b: [number, number];
+  /** Seconds for one full a → b → a round trip. */
+  period: number;
+  /** Stagger in 0..1 so vehicles don't all start at the same end. */
+  offset: number;
+  speed_kph: number;
+}
+
+/**
+ * Deterministic synthetic fleet. Positions are a pure function of time, so the
+ * live feed and the 48-hour playback agree without storing every frame.
+ */
+const LIVE_CORRIDORS: LiveCorridor[] = [
+  { id: 'm4-rdg', label: 'M4 · London → Reading', kind: 'road', a: [51.492, -0.325], b: [51.454, -0.973], period: 900, offset: 0.0, speed_kph: 100 },
+  { id: 'm1-lut', label: 'M1 · London → Luton', kind: 'road', a: [51.556, -0.25], b: [51.879, -0.417], period: 780, offset: 0.2, speed_kph: 100 },
+  { id: 'm6-man', label: 'M6 · Birmingham → Manchester', kind: 'road', a: [52.5, -1.93], b: [53.47, -2.24], period: 1080, offset: 0.4, speed_kph: 100 },
+  { id: 'm62-lee', label: 'M62 · Manchester → Leeds', kind: 'road', a: [53.52, -2.38], b: [53.76, -1.52], period: 720, offset: 0.6, speed_kph: 100 },
+  { id: 'm3-sou', label: 'M3 · London → Southampton', kind: 'road', a: [51.32, -0.56], b: [50.95, -1.4], period: 960, offset: 0.1, speed_kph: 100 },
+  { id: 'm5-bri', label: 'M5 · Birmingham → Bristol', kind: 'road', a: [52.48, -2.05], b: [51.48, -2.58], period: 1080, offset: 0.8, speed_kph: 100 },
+  { id: 'm25-dar', label: 'M25 · Heathrow → Dartford', kind: 'road', a: [51.47, -0.45], b: [51.44, 0.26], period: 900, offset: 0.35, speed_kph: 100 },
+  { id: 'a1m-new', label: 'A1(M) · Leeds → Newcastle', kind: 'road', a: [53.8, -1.5], b: [54.96, -1.62], period: 1320, offset: 0.5, speed_kph: 100 },
+  { id: 'm8-gla', label: 'M8 · Glasgow → Edinburgh', kind: 'road', a: [55.86, -4.27], b: [55.93, -3.3], period: 900, offset: 0.9, speed_kph: 100 },
+  { id: 'eliz-rdg', label: 'Elizabeth line · London → Reading', kind: 'transit', a: [51.515, -0.14], b: [51.458, -0.97], period: 1080, offset: 0.15, speed_kph: 90 },
+  { id: 'tlk-bri', label: 'Thameslink · London → Brighton', kind: 'transit', a: [51.505, -0.09], b: [50.83, -0.14], period: 1320, offset: 0.65, speed_kph: 90 },
+  { id: 'avanti-man', label: 'Avanti · London → Manchester', kind: 'transit', a: [51.53, -0.13], b: [53.48, -2.24], period: 2400, offset: 0.25, speed_kph: 200 },
+  { id: 'lner-edi', label: 'LNER · London → Edinburgh', kind: 'transit', a: [51.53, -0.125], b: [55.95, -3.19], period: 4200, offset: 0.05, speed_kph: 200 },
+  { id: 'rb1-cw', label: 'River bus RB1 · London Bridge → Canary Wharf', kind: 'river', a: [51.507, -0.088], b: [51.505, -0.02], period: 900, offset: 0.45, speed_kph: 25 },
+  { id: 'rb6-put', label: 'River bus RB6 · Putney → Blackfriars', kind: 'river', a: [51.463, -0.216], b: [51.51, -0.104], period: 1200, offset: 0.7, speed_kph: 25 },
+  { id: 'm60-mcr', label: 'M60 · Manchester ring', kind: 'road', a: [53.5, -2.3], b: [53.4, -2.15], period: 720, offset: 0.55, speed_kph: 100 },
+];
+
+function bearingBetween(from: [number, number], to: [number, number]): number {
+  const [lat1, lon1] = from;
+  const [lat2, lon2] = to;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const y = Math.sin(dLon) * Math.cos((lat2 * Math.PI) / 180);
+  const x =
+    Math.cos((lat1 * Math.PI) / 180) * Math.sin((lat2 * Math.PI) / 180) -
+    Math.sin((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.cos(dLon);
+  return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
+}
+
+function corridorVehicle(corridor: LiveCorridor, atUnix: number): LiveTwinVehicle {
+  const t = ((atUnix % corridor.period) / corridor.period + corridor.offset) % 1;
+  const forward = t < 0.5;
+  const phase = forward ? t * 2 : 2 - t * 2;
+  const lat = corridor.a[0] + (corridor.b[0] - corridor.a[0]) * phase;
+  const lon = corridor.a[1] + (corridor.b[1] - corridor.a[1]) * phase;
+  const bearing = bearingBetween(forward ? corridor.a : corridor.b, forward ? corridor.b : corridor.a);
+  return {
+    id: corridor.id,
+    label: corridor.label,
+    kind: corridor.kind,
+    lat: Math.round(lat * 1e6) / 1e6,
+    lon: Math.round(lon * 1e6) / 1e6,
+    bearing_deg: Math.round(bearing * 10) / 10,
+    speed_kph: corridor.speed_kph,
+  };
+}
+
+function simulateFleet(atUnix: number): LiveTwinVehicle[] {
+  return LIVE_CORRIDORS.map((corridor) => corridorVehicle(corridor, atUnix));
+}
+
+/**
+ * Live 3D UK Twin telemetry. Returns the whole fleet at `at` (unix seconds, snapped
+ * to the 15s tick), or now when omitted. Frames for the current tick are persisted to
+ * D1 so the 48-hour playback window can be replayed; older rows are pruned.
+ */
+async function handleLiveVehicles(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = now - LIVE_WINDOW_SECONDS;
+  const atParam = url.searchParams.get('at');
+  const requestedAt = atParam !== null ? Number.parseInt(atParam, 10) : now;
+  if (!Number.isFinite(requestedAt)) return fail('Invalid `at` timestamp', 400, env);
+
+  const capturedAt = Math.floor(requestedAt / LIVE_TICK_SECONDS) * LIVE_TICK_SECONDS;
+  if (capturedAt < windowStart || capturedAt > now) {
+    return fail('Requested time is outside the 48-hour window', 400, env);
+  }
+
+  const stored = await env.DB.prepare('SELECT vehicles FROM live_frames WHERE captured_at = ?')
+    .bind(capturedAt)
+    .first<{ vehicles: string }>();
+
+  let vehicles: LiveTwinVehicle[];
+  if (stored) {
+    vehicles = JSON.parse(stored.vehicles) as LiveTwinVehicle[];
+  } else {
+    vehicles = simulateFleet(capturedAt);
+    // Only the current tick is worth persisting — that is what builds the rolling history.
+    if (now - capturedAt < LIVE_TICK_SECONDS) {
+      const payload = JSON.stringify(vehicles);
+      ctx.waitUntil(
+        (async () => {
+          await env.DB.prepare('INSERT OR REPLACE INTO live_frames (captured_at, vehicles) VALUES (?, ?)')
+            .bind(capturedAt, payload)
+            .run()
+            .catch(() => {});
+          await env.DB.prepare('DELETE FROM live_frames WHERE captured_at < ?')
+            .bind(windowStart)
+            .run()
+            .catch(() => {});
+        })(),
+      );
+    }
+  }
+
+  const frame: LiveTelemetryFrame = {
+    captured_at: capturedAt,
+    tick_seconds: LIVE_TICK_SECONDS,
+    window_start: windowStart,
+    vehicles,
+  };
+  return json(frame, 200, env);
+}
+
 async function handleRoute(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const body = (await request.json().catch(() => null)) as RouteRequest | null;
   if (!body || !validLatLon(body.origin) || !validLatLon(body.destination) || !MODES.includes(body.mode)) {
@@ -1479,6 +1611,7 @@ export default {
       else if (seg[1] === 'matrix' && request.method === 'POST') inner = await handleMatrix(request, env);
       else if (seg[1] === 'feedback' && request.method === 'POST') inner = await handleFeedback(request, env);
       else if (seg[1] === 'tiles' && request.method === 'GET') inner = await handleTiles(url, env, ctx);
+      else if (seg[1] === 'live' && seg[2] === 'vehicles' && request.method === 'GET') inner = await handleLiveVehicles(url, env, ctx);
       else if (seg[1] === 'billing' && seg[2] === 'create-checkout' && request.method === 'POST') inner = await handleCreateCheckout(request, env);
       else if (seg[1] === 'billing' && seg[2] === 'entitlement' && request.method === 'POST') inner = await handleBillingEntitlement(request, env);
       else if (seg[1] === 'billing' && seg[2] === 'webhook' && request.method === 'POST') inner = await handleStripeWebhook(request, env);

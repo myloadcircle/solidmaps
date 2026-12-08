@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import { Protocol, PMTiles } from 'pmtiles';
 import type { GeoJSON } from 'geojson';
 import { API_BASE } from '@/lib/api';
-import type { ParkingZone, RouteResponse } from '@/shared/types';
+import type { LiveTwinVehicle, ParkingZone, RouteResponse } from '@/shared/types';
 
 const protocol = new Protocol();
 maplibregl.addProtocol('pmtiles', protocol.tile);
@@ -49,6 +49,8 @@ export interface MapView {
 interface SolidMapProps {
   route?: RouteResponse | null;
   parkingZones?: ParkingZone[];
+  /** Live 3D UK Twin fleet to draw on the map (15s telemetry or a scrubbed playback frame). */
+  liveVehicles?: LiveTwinVehicle[];
   initialCenter?: [number, number];
   initialZoom?: number;
   onMapReady?: (map: MapView) => void;
@@ -199,6 +201,7 @@ function setupTerrain(map: maplibregl.Map): void {
 export const SolidMap: React.FC<SolidMapProps> = ({
   route = null,
   parkingZones = [],
+  liveVehicles = [],
   initialCenter = [-0.1278, 51.5074],
   initialZoom = 11,
   onMapReady,
@@ -206,13 +209,16 @@ export const SolidMap: React.FC<SolidMapProps> = ({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const liveMarkersRef = useRef<maplibregl.Marker[]>([]);
   // WebGL-free tier. Only one engine is ever live at a time — which one is decided once, on mount.
   const leafletMapRef = useRef<L.Map | null>(null);
   const leafletMarkersRef = useRef<L.Marker[]>([]);
+  const leafletLiveMarkersRef = useRef<L.Marker[]>([]);
   const loadedRef = useRef(false);
   const fallbackTriedRef = useRef(false);
   const routeRef = useRef(route);
   const parkingRef = useRef(parkingZones);
+  const liveVehiclesRef = useRef(liveVehicles);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [errorState, setErrorState] = useState<string | null>(null);
   // Set when the browser has no WebGL2: we drop to the Leaflet raster tier rather than show no map.
@@ -221,6 +227,7 @@ export const SolidMap: React.FC<SolidMapProps> = ({
   const [mapKey, setMapKey] = useState(0);
   routeRef.current = route;
   parkingRef.current = parkingZones;
+  liveVehiclesRef.current = liveVehicles;
 
   const retry = () => {
     fallbackTriedRef.current = false;
@@ -258,10 +265,13 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       );
       drawRouteLeaflet(leafletMap, routeRef.current);
       drawParkingLeaflet(leafletMap, parkingRef.current, leafletMarkersRef.current);
+      drawLiveVehiclesLeaflet(leafletMap, liveVehiclesRef.current, leafletLiveMarkersRef.current);
       onMapReady?.(leafletView(leafletMap));
       return () => {
         leafletMarkersRef.current.forEach((m) => m.remove());
         leafletMarkersRef.current = [];
+        leafletLiveMarkersRef.current.forEach((m) => m.remove());
+        leafletLiveMarkersRef.current = [];
         leafletMap.remove();
         leafletMapRef.current = null;
         loadedRef.current = false;
@@ -304,6 +314,7 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       setupTerrain(map);
       drawRoute(map, routeRef.current);
       drawParking(map, parkingRef.current, markersRef.current);
+      drawLiveVehicles(map, liveVehiclesRef.current, liveMarkersRef.current);
     });
     map.on('load', () => {
       loadedRef.current = true;
@@ -314,6 +325,7 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       setupTerrain(map);
       drawRoute(map, routeRef.current);
       drawParking(map, parkingRef.current, markersRef.current);
+      drawLiveVehicles(map, liveVehiclesRef.current, liveMarkersRef.current);
     });
     map.on('error', (e) => {
       const detail = e.error instanceof Error ? e.error.message : String(e.error ?? e);
@@ -366,6 +378,8 @@ export const SolidMap: React.FC<SolidMapProps> = ({
     return () => {
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
+      liveMarkersRef.current.forEach((m) => m.remove());
+      liveMarkersRef.current = [];
       map.remove();
       mapInstanceRef.current = null;
       loadedRef.current = false;
@@ -393,6 +407,16 @@ export const SolidMap: React.FC<SolidMapProps> = ({
     const map = mapInstanceRef.current;
     if (map && map.loaded()) drawParking(map, parkingZones, markersRef.current);
   }, [parkingZones]);
+
+  useEffect(() => {
+    const leafletMap = leafletMapRef.current;
+    if (leafletMap) {
+      drawLiveVehiclesLeaflet(leafletMap, liveVehicles, leafletLiveMarkersRef.current);
+      return;
+    }
+    const map = mapInstanceRef.current;
+    if (map && map.loaded()) drawLiveVehicles(map, liveVehicles, liveMarkersRef.current);
+  }, [liveVehicles]);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-gray-950">
@@ -496,6 +520,27 @@ function drawParking(map: maplibregl.Map, zones: ParkingZone[], markers: maplibr
   }
 }
 
+/** Small colour-coded dot for a live telemetry vehicle; `kind` picks the colour. */
+function vehicleElement(v: LiveTwinVehicle): HTMLDivElement {
+  const el = document.createElement('div');
+  const colour = v.kind === 'road' ? 'bg-sky-400' : v.kind === 'transit' ? 'bg-amber-400' : 'bg-teal-400';
+  el.className = `h-2.5 w-2.5 rounded-full border border-white/70 shadow ${colour}`;
+  return el;
+}
+
+function drawLiveVehicles(map: maplibregl.Map, vehicles: LiveTwinVehicle[], markers: maplibregl.Marker[]): void {
+  markers.forEach((m) => m.remove());
+  markers.length = 0;
+  for (const v of vehicles) {
+    markers.push(
+      new maplibregl.Marker(vehicleElement(v))
+        .setLngLat([v.lon, v.lat])
+        .setPopup(new maplibregl.Popup({ offset: 16 }).setText(v.label))
+        .addTo(map),
+    );
+  }
+}
+
 /** Adapts Leaflet's camera to the MapView contract ActiveNavigation drives. Leaflet has no
  *  bearing or pitch, so those are accepted and ignored rather than throwing mid-navigation. */
 function leafletView(map: L.Map): MapView {
@@ -534,6 +579,18 @@ function drawParkingLeaflet(map: L.Map, zones: ParkingZone[], markers: L.Marker[
     markers.push(
       L.marker([z.lat, z.lon], { icon: L.divIcon({ html: el, className: '', iconSize: [22, 18] }) })
         .bindPopup(z.name)
+        .addTo(map),
+    );
+  }
+}
+
+function drawLiveVehiclesLeaflet(map: L.Map, vehicles: LiveTwinVehicle[], markers: L.Marker[]): void {
+  markers.forEach((m) => m.remove());
+  markers.length = 0;
+  for (const v of vehicles) {
+    markers.push(
+      L.marker([v.lat, v.lon], { icon: L.divIcon({ html: vehicleElement(v), className: '', iconSize: [10, 10] }) })
+        .bindPopup(v.label)
         .addTo(map),
     );
   }

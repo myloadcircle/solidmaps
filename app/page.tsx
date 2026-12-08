@@ -15,6 +15,11 @@ import RolloutAnnouncement, {
 import { useAuth } from '@/lib/auth';
 import { api, setToken } from '@/lib/api';
 import type { BridgeCheck } from '@/lib/bridges';
+import { useSolidMapsPro } from '@/lib/useSolidMapsPro';
+import { useLiveTwinPreview } from '@/lib/useLiveTwinPreview';
+import { useLiveTwinTelemetry } from '@/lib/useLiveTwinTelemetry';
+import LiveTwinProModal from '@/components/LiveTwinProModal';
+import { LiveTwinCountdownPill, LiveTwinPlaybackScrubber } from '@/components/LiveTwinPanel';
 import type { LatLon, Mode, ParkingZone, RouteResponse } from '@/shared/types';
 
 const SolidMap = dynamic(() => import('@/components/SolidMap').then((m) => m.SolidMap), { ssr: false });
@@ -34,6 +39,21 @@ export default function Home() {
   const [proToast, setProToast] = useState(false);
   const mapRef = useRef<MapView | null>(null);
   const lastPlanRef = useRef<{ origin: LatLon; destination: LatLon; mode: Mode; vehicle_id?: string } | null>(null);
+
+  // Pro entitlement + the free 60-second 3D Live Twin preview, and its telemetry feed.
+  const pro = useSolidMapsPro();
+  const preview = useLiveTwinPreview(pro.isPro);
+  const twin = useLiveTwinTelemetry(preview.hasLiveTelemetryAccess);
+
+  // Scrubbing the 48-hour history is a Pro feature; the free preview window grants it too.
+  const handleScrub = useCallback(
+    (at: number): boolean => {
+      if (!preview.requestPlaybackAccess()) return false;
+      twin.scrub(at);
+      return true;
+    },
+    [preview, twin],
+  );
 
   const finishOnboarding = useCallback(() => setShowOnboarding(false), []);
 
@@ -112,7 +132,12 @@ export default function Home() {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-slate-900 font-sans text-slate-100">
-      <SolidMap route={route} parkingZones={parkingZones} onMapReady={handleMapReady} />
+      <SolidMap
+        route={route}
+        parkingZones={parkingZones}
+        liveVehicles={twin.vehicles}
+        onMapReady={handleMapReady}
+      />
 
       {showOnboarding && <Onboarding onDone={finishOnboarding} />}
 
@@ -240,6 +265,23 @@ export default function Home() {
         </div>
       )}
 
+      <div className="pointer-events-none absolute left-3 top-14 z-20 flex flex-col items-start gap-2">
+        {!pro.isPro && preview.secondsRemaining > 0 && (
+          <LiveTwinCountdownPill
+            secondsRemaining={preview.secondsRemaining}
+            onUpgrade={() => void pro.startUpgrade()}
+          />
+        )}
+        <LiveTwinPlaybackScrubber
+          at={twin.at}
+          windowStart={twin.windowStart}
+          windowEnd={twin.windowEnd}
+          isLive={twin.isLive}
+          onScrub={handleScrub}
+          onResumeLive={twin.resumeLive}
+        />
+      </div>
+
       {route && (
         <ActiveNavigation
           key={`${route.provider}-${route.mode}-${route.distance_meters}`}
@@ -280,6 +322,13 @@ export default function Home() {
         <span aria-hidden="true">·</span>
         <a href="https://play.google.com/store/apps/developer?id=Loadcircle" target="_blank" rel="noopener" className="hover:text-slate-200">More apps</a>
       </div>
+      <LiveTwinProModal
+        isOpen={preview.isPaywallOpen}
+        priceLabel={pro.priceLabel}
+        isUpgrading={pro.isUpgrading}
+        onUpgrade={() => void pro.startUpgrade()}
+        onClose={preview.closePaywall}
+      />
     </main>
   );
 }

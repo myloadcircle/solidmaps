@@ -89,3 +89,29 @@ export interface ParkingResponse {
   zones: ParkingZone[];
   availability: unknown;
 }
+
+/** A moving asset in the Live 3D UK Twin: a road vehicle, a train, or a river bus. */
+export type LiveTwinVehicleKind = 'road' | 'transit' | 'river';
+
+export interface LiveTwinVehicle {
+  id: string;
+  /** Corridor the vehicle is running, e.g. "M4 · London → Reading". */
+  label: string;
+  kind: LiveTwinVehicleKind;
+  lat: number;
+  lon: number;
+  /** Heading in degrees clockwise from north. */
+  bearing_deg: number;
+  speed_kph: number;
+}
+
+/** One telemetry frame: the whole simulated fleet at an instant, on the live 15s cadence. */
+export interface LiveTelemetryFrame {
+  /** Unix seconds this frame represents, snapped to `tick_seconds`. */
+  captured_at: number;
+  /** Seconds between frames — the feed's "live 15s" resolution. */
+  tick_seconds: number;
+  /** Earliest instant the 48-hour playback window reaches back to (unix seconds). */
+  window_start: number;
+  vehicles: LiveTwinVehicle[];
+}
