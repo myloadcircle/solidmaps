@@ -24,7 +24,7 @@ PMTILES_URL = "https://build.protomaps.com/20260519.pmtiles"
 #   npx wrangler secret put STRIPE_SECRET_KEY
 #   npx wrangler secret put STRIPE_WEBHOOK_SECRET
 # The Pro Price ID is not a secret; set it here or as a dashboard var:
-# STRIPE_PRICE_ID = "price_..."
+STRIPE_PRICE_ID = "price_1UkRWN3C6smqFKLa0bPtHzYA"
 
 # --- Routing engine -----------------------------------------------------------
 # Active: the OSRM public demo server (no truck restrictions, no SLA).
