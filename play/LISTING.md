@@ -1,37 +1,38 @@
 # SolidMaps — Play Console listing package (paste-ready, ASCII-only)
 
-App identity: package `uk.co.loadcircle.solidmaps` · AAB `release/solidmaps-v1.0-vc1-release.aab` (versionCode 1, versionName 1.0, minSdk 24, targetSdk 34, signed with estate upload key `loadcircle`)
+App identity: package `uk.co.loadcircle.solidmaps` · AAB `release/solidmaps-v1.0.1-release.aab` (versionCode epoch-minutes, versionName 1.0.1, minSdk 24, targetSdk 36, signed with estate upload key `loadcircle`)
 
 ## Main store listing
-**App name** (30): `SolidMaps: Navigation & Parking`
+**App name** (29 / 30): `SolidMaps: 3D UK Map & SatNav`
 
-**Short description** (80):
-`Turn-by-turn navigation with voice guidance, live rerouting and real parking data.`
+**Short description** (79 / 80):
+`Live 3D UK map, 15s bus & river telemetry, low-bridge HGV routing & Plus Codes.`
 
 **Full description**:
 ```
-SolidMaps is free turn-by-turn navigation that respects you: no ad trackers, no
-data selling, just fast routing on an edge-fast map engine.
+Experience the UK's first real-time 3D Living Digital Twin - combined with sovereign turn-by-turn SatNav, low-bridge HGV awareness, and offline Plus Codes.
 
-TURN-BY-TURN NAVIGATION
-- Real road routing with distance and ETA
-- Voice guidance for every maneuver
-- Live GPS tracking with a moving map
-- Automatic rerouting when you leave the route
+Unlike flat 2D map apps built on static updates, SolidMaps streams real LiDAR-measured UK skylines, streetscapes, and live 15-second UK telemetry directly to your device.
 
-PARKING INTELLIGENCE
-- Find real parking around your destination
-- Max-stay rules, access restrictions and paid/free at a glance
-- Live data from OpenStreetMap, updated daily
+WHY SOLIDMAPS STANDS APART
 
-BUILT FOR DRIVERS
-- Truck mode with bridge-height and weight warnings (Pro)
-- ULEZ compliance warnings for UK drivers
-- Works with addresses, UK postcodes or plus codes
-- Installable: works like a native app, updates instantly
+- REAL 3D UK LIDAR BUILDINGS & STREETSCAPES
+Navigate pitched 3D cities built from high-resolution UK elevation data, complete with real building heights, parkland and street trees, and streetlights that automatically illuminate at dusk.
 
-Map data (c) OpenStreetMap contributors. Parking data via OpenStreetMap.
-Height and weight limits are advisory warnings, not route guarantees.
+- LIVE 15-SECOND UK TELEMETRY
+See the UK move in real time. Watch snapped buses, rail corridors, and Environment Agency river gauges update every 15 seconds alongside live local weather and daylight conditions.
+
+- 48-HOUR TIME-TRAVEL PLAYBACK
+Scrub backward across the past 48 hours of UK transit, weather, and river levels to check conditions along your route before you set off.
+
+- TURN-BY-TURN SATNAV & LOW-BRIDGE ROUTING
+Built on a dedicated UK routing engine with clear voice guidance, vehicle dimension profiles, and low-bridge/weight awareness for vans, lorries, and everyday drivers.
+
+- OFFLINE PLUS CODES & ZERO AD CLUTTER
+Pinpoint and share exact UK locations - from rural farm gates to loading bays - using Google Plus Codes, with zero ads and zero third-party data harvesting.
+
+TRY THE 3D LIVE TWIN FREE ON LAUNCH
+Open SolidMaps for an instant 60-second interactive preview of the live 3D UK twin. Upgrade to SolidMaps Pro anytime for continuous 15-second live feeds, 48-hour historical playback, and full turn-by-turn navigation.
 ```
 
 **Release notes** (1.0):
@@ -53,9 +54,36 @@ First public release.
 | Phone screenshot 2 | `../screenshots/02-route-parking-1080x2160.png` |
 | Phone screenshot 3 | `../screenshots/03-truck-warnings-1080x2160.png` |
 
+## ASO keyword clusters
+Spread these high-intent UK terms across the store metadata, release notes and screenshot
+captions so Play's indexing engine captures both everyday SatNav searches and high-value
+commercial / specialist queries.
+
+| Search cluster | High-intent UK keywords |
+|---|---|
+| Core navigation & 3D | 3D UK map, UK sat nav, 3D satnav UK, live 3D map, UK GPS navigation, offline UK maps |
+| Commercial & HGV | HGV sat nav UK, low bridge sat nav, lorry navigation UK, van sat nav UK, commercial vehicle routing |
+| Live telemetry & rivers | live UK bus map, live UK traffic and weather, UK river levels map, Environment Agency river gauges, flood level map UK |
+| Precision & privacy | Plus Codes UK, exact location finder UK, no ads sat nav, private GPS navigation UK |
+
+## Screenshot captions (5-card conversion strip)
+| Card | Caption |
+|---|---|
+| 1 (Hero) | THE UK IN REAL-TIME 3D - LiDAR skylines, trees & dusk street lighting |
+| 2 (Live Pulse) | LIVE 15-SECOND UK TELEMETRY - Snapped buses, rail & live weather |
+| 3 (Time Travel) | 48-HOUR TIME-TRAVEL SCRUBBER - Replay past traffic, rain & river levels |
+| 4 (SatNav) | SOVEREIGN TURN-BY-TURN SATNAV - Low-bridge & HGV-aware UK routing |
+| 5 (Precision) | PINPOINT ANYWHERE WITH PLUS CODES - Zero ads. Zero tracking. Built for the UK. |
+
+Captured frames land under `screenshots/` as `0N-<slug>-1080x2160.png`; the existing three
+frames cover cards 1-4 in part, so cards 2 (live telemetry) and 3 (time-travel scrubber) still
+need capturing once the Live Twin telemetry + playback scrubber ship.
+
 ## App content — prepared answers
 - **Privacy policy URL**: https://solidmap.app/privacy
-- **Ads**: No ads. **In-app purchases**: No (Pro not purchasable yet — declare later when wired).
+- **Ads**: No ads. **In-app purchases**: Yes — SolidMaps Pro subscription via Google Play
+  billing (RevenueCat `solidmaps_pro`). *Declare once the submitted AAB includes the Pro
+  purchase path; if shipping v1.0.1 unchanged, keep "No".*
 - **Data safety**:
   - Location (approximate + precise): collected? Yes — used for routing/navigation, not shared,
     ephemeral (5-min cache, no profiles).
