@@ -45,6 +45,19 @@ First public release.
 - Installable app (PWA), no ads, no trackers
 ```
 
+**Release notes** (1.0.1 - 3D Living UK Twin):
+```
+Welcome to the SolidMaps 3D Living UK Twin
+
+3D UK Skylines & Streetscapes: Explore real LiDAR-measured building heights, trees, and streetlights that automatically illuminate at dusk.
+
+Live 15-Second UK Telemetry: Watch snapped buses, rail, and Environment Agency river gauges update in real time.
+
+48-Hour Time Travel: Scrub backward across the past 48 hours of live UK transit and weather conditions.
+
+60-Second Free Preview & SolidMaps Pro: Try the full 3D Live Twin right on launch, or unlock continuous live feeds, 48-hour playback, and sovereign turn-by-turn routing with SolidMaps Pro.
+```
+
 **Graphics**
 | Asset | File |
 |---|---|
