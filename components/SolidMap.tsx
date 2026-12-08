@@ -22,6 +22,9 @@ maplibregl.setWorkerUrl('/maplibre-gl-worker.js');
 const PMTILES_URL = process.env.NEXT_PUBLIC_PMTILES_URL || '';
 const MAP_STYLE = process.env.NEXT_PUBLIC_MAP_STYLE || '';
 const DEFAULT_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+// Optional Terrarium DEM tile root (no trailing slash), e.g. https://tiles.solidmap.app
+// Leave unset to keep the flat map — see scripts/build_terrarium_dem.py.
+const TERRAIN_URL = (process.env.NEXT_PUBLIC_TERRAIN_URL || '').replace(/\/+$/, '');
 
 if (PMTILES_URL) {
   protocol.add(new PMTiles(PMTILES_URL));
@@ -170,6 +173,29 @@ function add3DBuildings(map: maplibregl.Map): void {
   }
 }
 
+/**
+ * Adds the SolidMaps UK Terrarium DEM as a `raster-dem` source and enables 3D terrain.
+ * Gated behind NEXT_PUBLIC_TERRAIN_URL so the map is unaffected until the tile archive is
+ * deployed (tiles are built by scripts/build_terrarium_dem.py and served from object storage).
+ */
+function setupTerrain(map: maplibregl.Map): void {
+  if (!TERRAIN_URL) return;
+  try {
+    if (!map.getSource('solidmaps-dem')) {
+      map.addSource('solidmaps-dem', {
+        type: 'raster-dem',
+        tiles: [`${TERRAIN_URL}/terrain/{z}/{x}/{y}.png`],
+        tileSize: 256,
+        encoding: 'terrarium',
+        maxzoom: 14,
+      });
+    }
+    map.setTerrain({ source: 'solidmaps-dem', exaggeration: 1.15 });
+  } catch {
+    // Terrain is decorative — never let a DEM failure take down the map.
+  }
+}
+
 export const SolidMap: React.FC<SolidMapProps> = ({
   route = null,
   parkingZones = [],
@@ -275,6 +301,7 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       }
       add3DBuildings(map);
       setupRouteLayers(map);
+      setupTerrain(map);
       drawRoute(map, routeRef.current);
       drawParking(map, parkingRef.current, markersRef.current);
     });
@@ -284,6 +311,7 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       setErrorState(null);
       map.resize();
       setupRouteLayers(map);
+      setupTerrain(map);
       drawRoute(map, routeRef.current);
       drawParking(map, parkingRef.current, markersRef.current);
     });
