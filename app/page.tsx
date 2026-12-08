@@ -269,7 +269,10 @@ export default function Home() {
         {!pro.isPro && preview.secondsRemaining > 0 && (
           <LiveTwinCountdownPill
             secondsRemaining={preview.secondsRemaining}
-            onUpgrade={() => void pro.startUpgrade()}
+            onUpgrade={() =>
+              pro.startUpgrade().catch(() =>
+                setNotice('Could not start checkout right now. Please try again.'),
+              )}
           />
         )}
         <LiveTwinPlaybackScrubber
@@ -326,7 +329,10 @@ export default function Home() {
         isOpen={preview.isPaywallOpen}
         priceLabel={pro.priceLabel}
         isUpgrading={pro.isUpgrading}
-        onUpgrade={() => void pro.startUpgrade()}
+        onUpgrade={() =>
+          pro.startUpgrade().catch(() =>
+            setNotice('Could not start checkout right now. Please try again.'),
+          )}
         onClose={preview.closePaywall}
       />
     </main>

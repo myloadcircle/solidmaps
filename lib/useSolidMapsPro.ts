@@ -57,8 +57,9 @@ export function useSolidMapsPro(): SolidMapsProState {
     try {
       const res = await api.createCheckout(window.location.origin);
       window.location.href = res.checkoutUrl;
-    } catch {
+    } catch (err) {
       setUpgrading(false);
+      throw err;
     }
   }, []);
 
