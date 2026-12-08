@@ -22,15 +22,22 @@ body {
   0%, 100% { opacity: 0.55; transform: scale(1); }
   50% { opacity: 0.9; transform: scale(1.06); }
 }
+/* Soft radiating ring that draws the eye to the time-travel hint — no opacity or
+   scale change, so the readable text stays steady and nothing jiggles. */
+@keyframes sm-nudge {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(56, 189, 248, 0.5); }
+  50% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 6px rgba(56, 189, 248, 0); }
+}
 .sm-anim-fade-up { animation: sm-fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .sm-anim-pop { animation: sm-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .sm-anim-glow { animation: sm-glow 3.2s ease-in-out infinite; }
+.sm-anim-nudge { animation: sm-nudge 2.4s ease-in-out infinite; }
 .sm-delay-1 { animation-delay: 0.08s; }
 .sm-delay-2 { animation-delay: 0.16s; }
 .sm-delay-3 { animation-delay: 0.24s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sm-anim-fade-up, .sm-anim-pop, .sm-anim-glow { animation: none; }
+  .sm-anim-fade-up, .sm-anim-pop, .sm-anim-glow, .sm-anim-nudge { animation: none; }
 }
 
 /* MapLibre control theming to match the dark shell */

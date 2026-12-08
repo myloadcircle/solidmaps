@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import type { LiveTelemetryFrame, LiveTwinVehicle } from '@/shared/types';
+import type { LiveTelemetryFrame, LiveTwinVehicle, RiverGaugeReading } from '@/shared/types';
 
 /** Refresh cadence for the live edge, in ms — matches the Worker's 15s telemetry tick. */
 const LIVE_POLL_MS = 15_000;
@@ -12,6 +12,8 @@ export const PLAYBACK_WINDOW_SEC = 48 * 3600;
 export interface LiveTwinTelemetry {
   /** Fleet to draw right now — the live edge, or the scrubbed instant. */
   vehicles: LiveTwinVehicle[];
+  /** Live Environment Agency river gauges riding the same frame. */
+  rivers: RiverGaugeReading[];
   /** The frame currently displayed, or null before the first fetch lands. */
   frame: LiveTelemetryFrame | null;
   /** True while following the live edge; false once scrubbed into history. */
@@ -64,6 +66,7 @@ export function useLiveTwinTelemetry(enabled: boolean): LiveTwinTelemetry {
 
   return {
     vehicles: frame?.vehicles ?? [],
+    rivers: frame?.rivers ?? [],
     frame,
     isLive: at === null,
     at,

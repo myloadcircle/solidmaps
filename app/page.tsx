@@ -16,13 +16,18 @@ import { useAuth } from '@/lib/auth';
 import { api, setToken } from '@/lib/api';
 import type { BridgeCheck } from '@/lib/bridges';
 import { useSolidMapsPro } from '@/lib/useSolidMapsPro';
-import { useLiveTwinPreview } from '@/lib/useLiveTwinPreview';
+import { useLiveTwinPreview, PREVIEW_DURATION_SEC } from '@/lib/useLiveTwinPreview';
 import { useLiveTwinTelemetry } from '@/lib/useLiveTwinTelemetry';
 import LiveTwinProModal from '@/components/LiveTwinProModal';
-import { LiveTwinCountdownPill, LiveTwinPlaybackScrubber } from '@/components/LiveTwinPanel';
+import { LiveTwinCountdownPill, TimeTravelNudge } from '@/components/LiveTwinPanel';
+import { PlaybackTimelineScrubber } from '@/components/PlaybackTimelineScrubber';
 import type { LatLon, Mode, ParkingZone, RouteResponse } from '@/shared/types';
 
 const SolidMap = dynamic(() => import('@/components/SolidMap').then((m) => m.SolidMap), { ssr: false });
+
+/** "Try Time-Travel" hint window inside the 60-second preview, in seconds elapsed. */
+const NUDGE_FROM_SEC = 10;
+const NUDGE_UNTIL_SEC = 45;
 
 export default function Home() {
   const { user, login, logout, loading, refresh } = useAuth();
@@ -34,6 +39,9 @@ export default function Home() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  // Whether the map is actually visible — the intro fly-in waits for this so it is never
+  // played behind the onboarding overlay.
+  const [mapRevealed, setMapRevealed] = useState(false);
   const [showRollout, setShowRollout] = useState(false);
   const [showSuggest, setShowSuggest] = useState(false);
   const [proToast, setProToast] = useState(false);
@@ -45,6 +53,14 @@ export default function Home() {
   const preview = useLiveTwinPreview(pro.isPro);
   const twin = useLiveTwinTelemetry(preview.hasLiveTelemetryAccess);
 
+  // Mid-preview (0:10–0:45) we nudge first-time users toward the 48-hour scrubber.
+  const previewElapsedSec = PREVIEW_DURATION_SEC - preview.secondsRemaining;
+  const showTimeTravelNudge =
+    !pro.isPro &&
+    preview.secondsRemaining > 0 &&
+    previewElapsedSec >= NUDGE_FROM_SEC &&
+    previewElapsedSec < NUDGE_UNTIL_SEC;
+
   // Scrubbing the 48-hour history is a Pro feature; the free preview window grants it too.
   const handleScrub = useCallback(
     (at: number): boolean => {
@@ -55,11 +71,18 @@ export default function Home() {
     [preview, twin],
   );
 
-  const finishOnboarding = useCallback(() => setShowOnboarding(false), []);
+  const finishOnboarding = useCallback(() => {
+    setShowOnboarding(false);
+    setMapRevealed(true);
+  }, []);
 
-  // Onboarding shows once, shortly after first load.
+  // Onboarding shows once, shortly after first load. Returning users skip it, so their map
+  // is revealed straight away and the intro fly-in plays immediately after the tiles load.
   useEffect(() => {
-    if (hasSeenOnboarding()) return;
+    if (hasSeenOnboarding()) {
+      setMapRevealed(true);
+      return;
+    }
     const t = setTimeout(() => setShowOnboarding(true), 350);
     return () => clearTimeout(t);
   }, []);
@@ -135,7 +158,9 @@ export default function Home() {
       <SolidMap
         route={route}
         parkingZones={parkingZones}
-        liveVehicles={twin.vehicles}
+        liveFrame={twin.frame}
+        liveAt={twin.at}
+        revealed={mapRevealed}
         onMapReady={handleMapReady}
       />
 
@@ -275,7 +300,8 @@ export default function Home() {
               )}
           />
         )}
-        <LiveTwinPlaybackScrubber
+        {showTimeTravelNudge && <TimeTravelNudge />}
+        <PlaybackTimelineScrubber
           at={twin.at}
           windowStart={twin.windowStart}
           windowEnd={twin.windowEnd}

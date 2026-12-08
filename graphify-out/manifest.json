@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "app/page.tsx": {
-    "mtime": 1796742674.4037848,
-    "seen": 1796743130.235898,
-    "ast_hash": "ad6fd274b78b40b3a1ae8314ce9abe3f",
+    "mtime": 1796752992.7805939,
+    "seen": 1796753095.1768532,
+    "ast_hash": "a25db8f77d311dd26c95b6097fcac3f9",
     "semantic_hash": ""
   },
   "components/ActiveNavigation.tsx": {
@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "components/SolidMap.tsx": {
-    "mtime": 1796742634.5607553,
-    "seen": 1796743130.2359443,
-    "ast_hash": "35541406ab28313dcf5fa65b4eda8bea",
+    "mtime": 1796755744.4173172,
+    "seen": 1796755938.0986354,
+    "ast_hash": "94d398e7929930734651d3e79347323e",
     "semantic_hash": ""
   },
   "components/UpsellModal.tsx": {
@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "lib/api.ts": {
-    "mtime": 1796742116.7417727,
-    "seen": 1796743130.2359812,
-    "ast_hash": "4039fc5fcd84427699a21877ee38daa8",
+    "mtime": 1796755561.4161744,
+    "seen": 1796755938.0986586,
+    "ast_hash": "70db56c1fb8bf166634830f58bfd4959",
     "semantic_hash": ""
   },
   "lib/auth.tsx": {
@@ -84,9 +84,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1793901017.5925045,
-    "seen": 1796743130.2360263,
-    "ast_hash": "b61cb15862b79da8af526914b8ea03aa",
+    "mtime": 1796749589.860079,
+    "seen": 1796749646.8917365,
+    "ast_hash": "5efd9d771963322e7d3a04be470c79c7",
     "semantic_hash": ""
   },
   "postcss.config.js": {
@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "shared/types.ts": {
-    "mtime": 1796741907.3837116,
-    "seen": 1796743130.2360694,
-    "ast_hash": "0f1f22f5790b7346aa34839a79a8a4d4",
+    "mtime": 1796755527.6733575,
+    "seen": 1796755938.0987356,
+    "ast_hash": "aa3969ae20b4e95c6a24936dbb3aba65",
     "semantic_hash": ""
   },
   "tailwind.config.ts": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "worker/src/index.ts": {
-    "mtime": 1796742104.6895149,
-    "seen": 1796743130.2360988,
-    "ast_hash": "270e78765aca117fe13bdb0224d6759d",
+    "mtime": 1796755553.4670124,
+    "seen": 1796755938.09875,
+    "ast_hash": "fcd81bad9059623075e9854a7b4b41ec",
     "semantic_hash": ""
   },
   "worker/tsconfig.json": {
@@ -156,21 +156,21 @@
     "semantic_hash": ""
   },
   "app/globals.css": {
-    "mtime": 1792976861.2146783,
-    "seen": 1796743130.2358696,
-    "ast_hash": "d88a29652829fd1d2c5d51a1da5d565f",
+    "mtime": 1796752583.0790305,
+    "seen": 1796752700.9264646,
+    "ast_hash": "249efdb57ff674d0077e5b8ddfd82494",
     "semantic_hash": ""
   },
   "components/LiveTwinPanel.tsx": {
-    "mtime": 1796742561.2100391,
-    "seen": 1796743130.2359111,
-    "ast_hash": "3ac7b1cd8cb912970d503d74f9b377ef",
+    "mtime": 1796752590.2215364,
+    "seen": 1796752700.9265125,
+    "ast_hash": "bb410de07776a9ce097e226aa63c65a4",
     "semantic_hash": ""
   },
   "components/LiveTwinProModal.tsx": {
-    "mtime": 1796742540.1996088,
-    "seen": 1796743130.2359169,
-    "ast_hash": "c07acdd66f604f2df113ab17b2cb178c",
+    "mtime": 1796753188.236763,
+    "seen": 1796753245.3160312,
+    "ast_hash": "b03ca654ec21ed51c7cc1b1f0300e93f",
     "semantic_hash": ""
   },
   "components/Onboarding.tsx": {
@@ -252,15 +252,15 @@
     "semantic_hash": ""
   },
   "lib/useLiveTwinTelemetry.ts": {
-    "mtime": 1796742683.2427998,
-    "seen": 1796743130.2360077,
-    "ast_hash": "4adb484eab4c91bc3bb75c7944a3a75e",
+    "mtime": 1796755570.5795844,
+    "seen": 1796755938.0987043,
+    "ast_hash": "8b8b725b151599e905d5d4fbb2f7c781",
     "semantic_hash": ""
   },
   "lib/useSolidMapsPro.ts": {
-    "mtime": 1796742379.1286018,
-    "seen": 1796743130.2360141,
-    "ast_hash": "10168dd5fcaf1e96ce07d9803f9ec9b6",
+    "mtime": 1796747523.2401533,
+    "seen": 1796749646.8917289,
+    "ast_hash": "820fc3a976c006b5395194e6b62a7677",
     "semantic_hash": ""
   },
   "play/twa/app/build.gradle": {
@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "docs/monetisation.md": {
-    "mtime": 1792974230.8987992,
-    "seen": 1796743130.2361245,
-    "ast_hash": "f37f9cba47e428bb854b685799d1c8d6",
+    "mtime": 1796743182.871755,
+    "seen": 1796749646.891812,
+    "ast_hash": "9a8b36c9a5aa617a1b6462c9ab8666e6",
     "semantic_hash": ""
   },
   "docs/play-store-readiness.md": {
@@ -629,10 +629,100 @@
     "ast_hash": "494e5f6f65c2883d5d136eb9ad97f934",
     "semantic_hash": ""
   },
+  "lib/engine/tiles/TwinLayer.ts": {
+    "mtime": 1796755647.275576,
+    "seen": 1796755938.0986874,
+    "ast_hash": "6cef70cd3d904ba93ca67853ea7ca460",
+    "semantic_hash": ""
+  },
+  "lib/engine/tiles/loader.ts": {
+    "mtime": 1796749339.2499323,
+    "seen": 1796749646.8917067,
+    "ast_hash": "66445d8f0becc493a58512a4f6b3e8f9",
+    "semantic_hash": ""
+  },
+  "lib/engine/tiles/procedural.ts": {
+    "mtime": 1796748908.9076383,
+    "seen": 1796749646.8917093,
+    "ast_hash": "5a78bfc052efa74aeb31587117a64fdb",
+    "semantic_hash": ""
+  },
+  "lib/engine/tiles/schema.ts": {
+    "mtime": 1796748888.0942752,
+    "seen": 1796749646.8917117,
+    "ast_hash": "d9d31205266ad7837ed3fadab4a9e05a",
+    "semantic_hash": ""
+  },
+  "lib/engine/live/motion.ts": {
+    "mtime": 1796751038.9521353,
+    "seen": 1796751140.4126484,
+    "ast_hash": "0a4381c30c70080d22e313c553a387d1",
+    "semantic_hash": ""
+  },
+  "lib/engine/tiles/instanced.ts": {
+    "mtime": 1796751281.410447,
+    "seen": 1796751404.3951595,
+    "ast_hash": "843a6c5abe03b835ab12b0579ad8f482",
+    "semantic_hash": ""
+  },
+  "components/PlaybackTimelineScrubber.tsx": {
+    "mtime": 1796751840.890354,
+    "seen": 1796751899.1397674,
+    "ast_hash": "6a9815448ad07ef1a5d65a7308d54875",
+    "semantic_hash": ""
+  },
+  "lib/engine/live/liveTwinSceneUpdater.ts": {
+    "mtime": 1796754186.3304114,
+    "seen": 1796754860.5897412,
+    "ast_hash": "799555173330102be6b1a47029189534",
+    "semantic_hash": ""
+  },
+  "lib/engine/environment/dayNight.ts": {
+    "mtime": 1796752112.755822,
+    "seen": 1796752188.627716,
+    "ast_hash": "42228b86b10e6b17a408f426478c4354",
+    "semantic_hash": ""
+  },
+  "lib/engine/environment/animatedWaterLayer.ts": {
+    "mtime": 1796754678.4630022,
+    "seen": 1796754860.5897233,
+    "ast_hash": "5f3f604052156f44a6673017962dae53",
+    "semantic_hash": ""
+  },
+  "lib/engine/environment/atmosphereController.ts": {
+    "mtime": 1796756796.0867095,
+    "seen": 1796756889.9989293,
+    "ast_hash": "57dc79979c5e32d7b6a9f51e8cc62d16",
+    "semantic_hash": ""
+  },
+  "lib/engine/environment/weather.ts": {
+    "mtime": 1796754484.815292,
+    "seen": 1796754860.5897372,
+    "ast_hash": "0ede58b7d2e53208ee9cffc5a3fa37a1",
+    "semantic_hash": ""
+  },
+  "lib/engine/terrain/ukTerrainLayer.ts": {
+    "mtime": 1796754168.6527016,
+    "seen": 1796754860.5897484,
+    "ast_hash": "55fdaa8b23992387f8203d00f8d4d8b2",
+    "semantic_hash": ""
+  },
+  "lib/engine/environment/animatedRiverWaterLayer.ts": {
+    "mtime": 1796755598.8663502,
+    "seen": 1796755938.098665,
+    "ast_hash": "96d10255a9cec35e11441cba431cdb6c",
+    "semantic_hash": ""
+  },
+  "lib/engine/live/liveTwinClient.ts": {
+    "mtime": 1796755578.4898744,
+    "seen": 1796755938.0986764,
+    "ast_hash": "bce5ef711fc6036f6ae9eb49b896001c",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1796741155.056211,
-    "seen": 1796743130.2362819,
-    "ast_hash": "b54f53aecbeec5c6385dac9013598955",
+    "mtime": 1796749605.888183,
+    "seen": 1796749646.8919308,
+    "ast_hash": "8535485a5afd95086807ea16414acfbd",
     "semantic_hash": ""
   }
 }

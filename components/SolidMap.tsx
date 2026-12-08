@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import L from 'leaflet';
@@ -8,7 +8,14 @@ import 'leaflet/dist/leaflet.css';
 import { Protocol, PMTiles } from 'pmtiles';
 import type { GeoJSON } from 'geojson';
 import { API_BASE } from '@/lib/api';
-import type { LiveTwinVehicle, ParkingZone, RouteResponse } from '@/shared/types';
+import { MotionInterpolator } from '@/lib/engine/live/motion';
+import { dayNightState } from '@/lib/engine/environment/dayNight';
+import { setupTerrain, applyHillshadeNightLighting } from '@/lib/engine/terrain/ukTerrainLayer';
+import { applyAtmosphere, atmosphereState } from '@/lib/engine/environment/atmosphereController';
+import { setupAnimatedWater, setWaterState } from '@/lib/engine/environment/animatedWaterLayer';
+import { fetchWeather, CALM_WEATHER, type WeatherState } from '@/lib/engine/environment/weather';
+import type { TwinLayer } from '@/lib/engine/tiles/TwinLayer';
+import type { LiveTelemetryFrame, LiveTwinVehicle, ParkingZone, RouteResponse } from '@/shared/types';
 
 const protocol = new Protocol();
 maplibregl.addProtocol('pmtiles', protocol.tile);
@@ -22,12 +29,62 @@ maplibregl.setWorkerUrl('/maplibre-gl-worker.js');
 const PMTILES_URL = process.env.NEXT_PUBLIC_PMTILES_URL || '';
 const MAP_STYLE = process.env.NEXT_PUBLIC_MAP_STYLE || '';
 const DEFAULT_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
-// Optional Terrarium DEM tile root (no trailing slash), e.g. https://tiles.solidmap.app
-// Leave unset to keep the flat map — see scripts/build_terrarium_dem.py.
-const TERRAIN_URL = (process.env.NEXT_PUBLIC_TERRAIN_URL || '').replace(/\/+$/, '');
+// Id of the three.js 3D twin custom layer (see lib/engine/tiles/TwinLayer.ts).
+const TWIN_LAYER_ID = 'solidmaps-twin';
 
 if (PMTILES_URL) {
   protocol.add(new PMTiles(PMTILES_URL));
+}
+
+// First-launch fly-in: the map is built at the flat, zoomed-out intro pose, then eased
+// into the pitched twin view once the map is actually revealed.
+const TARGET_PITCH = 60;
+const INTRO_PITCH = 0;
+const INTRO_ZOOM_OUT = 1.6;
+const BUILDING_BEARING_OFFSET = -18;
+const FLY_IN_DURATION_MS = 2400;
+// Open-Meteo current conditions hold steady over a session; a slow poll keeps the sky,
+// water and canopy in step without hammering the free endpoint.
+const WEATHER_POLL_MS = 10 * 60 * 1000;
+// The water ripple scroll is capped at ~30fps: smooth to the eye, half the paint churn.
+const WATER_FRAME_MS = 33;
+
+/** UK bounds with a small margin — a granted GPS fix outside this falls back to the default view. */
+const UK_BOUNDS = { minLat: 49.8, maxLat: 61.2, minLon: -8.7, maxLon: 2.1 };
+
+function inUk(lat: number, lon: number): boolean {
+  return lat >= UK_BOUNDS.minLat && lat <= UK_BOUNDS.maxLat && lon >= UK_BOUNDS.minLon && lon <= UK_BOUNDS.maxLon;
+}
+
+/** Rain rate (mm/h) → 0..1 surface chop for the animated water overlay. */
+function chopFromRain(precipitationMm: number): number {
+  if (!Number.isFinite(precipitationMm) || precipitationMm <= 0) return 0;
+  return Math.min(1, precipitationMm / 4);
+}
+
+/**
+ * Pick the fly-in target: the caller's default (central London) unless the browser has
+ * *already* granted geolocation, in which case a UK fix wins. Never prompts — the locate
+ * control stays the explicit opt-in.
+ */
+async function resolveFlyInCenter(fallback: [number, number]): Promise<[number, number]> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.geolocation || !navigator.permissions) return fallback;
+    const status = await navigator.permissions.query({ name: 'geolocation' });
+    if (status.state !== 'granted') return fallback;
+    const position = await new Promise<GeolocationPosition | null>((resolve) => {
+      navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
+        enableHighAccuracy: false,
+        timeout: 2500,
+        maximumAge: 300000,
+      });
+    });
+    if (!position) return fallback;
+    const { latitude, longitude } = position.coords;
+    return inUk(latitude, longitude) ? [longitude, latitude] : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 /**
@@ -49,10 +106,17 @@ export interface MapView {
 interface SolidMapProps {
   route?: RouteResponse | null;
   parkingZones?: ParkingZone[];
-  /** Live 3D UK Twin fleet to draw on the map (15s telemetry or a scrubbed playback frame). */
-  liveVehicles?: LiveTwinVehicle[];
+  /** Latest 3D Twin telemetry frame — the live edge, or a scrubbed playback frame. */
+  liveFrame?: LiveTelemetryFrame | null;
+  /** Instant the twin is showing (unix seconds), or null to follow the live edge. */
+  liveAt?: number | null;
   initialCenter?: [number, number];
   initialZoom?: number;
+  /**
+   * True once the map is actually visible to the user — e.g. once onboarding is dismissed.
+   * The intro fly-in waits for this so the flight is not hidden behind an overlay.
+   */
+  revealed?: boolean;
   onMapReady?: (map: MapView) => void;
 }
 
@@ -175,50 +239,79 @@ function add3DBuildings(map: maplibregl.Map): void {
   }
 }
 
-/**
- * Adds the SolidMaps UK Terrarium DEM as a `raster-dem` source and enables 3D terrain.
- * Gated behind NEXT_PUBLIC_TERRAIN_URL so the map is unaffected until the tile archive is
- * deployed (tiles are built by scripts/build_terrarium_dem.py and served from object storage).
- */
-function setupTerrain(map: maplibregl.Map): void {
-  if (!TERRAIN_URL) return;
-  try {
-    if (!map.getSource('solidmaps-dem')) {
-      map.addSource('solidmaps-dem', {
-        type: 'raster-dem',
-        tiles: [`${TERRAIN_URL}/terrain/{z}/{x}/{y}.png`],
-        tileSize: 256,
-        encoding: 'terrarium',
-        maxzoom: 14,
-      });
+// Facade tints for the extruded buildings, keyed by layer id. The day colour keeps
+// each layer's authored default; at night the city sinks into the same slate the UI
+// uses, so the MapLibre buildings agree with the darkened three.js twin.
+const BUILDING_FACADES: Record<string, { day: string; night: string }> = {
+  buildings: { day: '#4b5563', night: '#1e293b' },
+  'buildings-3d': { day: '#9ca3af', night: '#334155' },
+};
+
+/** Recolour the extruded-building layers for the current day/night signal. */
+function applyBuildingsNightLighting(map: maplibregl.Map, isNight: boolean): void {
+  for (const [id, facade] of Object.entries(BUILDING_FACADES)) {
+    if (!map.getLayer(id)) continue;
+    try {
+      map.setPaintProperty(id, 'fill-extrusion-color', isNight ? facade.night : facade.day);
+    } catch {
+      // Layer was removed or the property is unsupported — leave it untouched.
     }
-    map.setTerrain({ source: 'solidmaps-dem', exaggeration: 1.15 });
-  } catch {
-    // Terrain is decorative — never let a DEM failure take down the map.
   }
+}
+
+/**
+ * Adds the SolidMaps 3D twin custom layer (three.js `InstancedMesh` batches of
+ * buildings/foliage/street furniture) above the vector basemap. Loaded lazily so the
+ * three.js runtime only enters the bundle when a WebGL2 map actually starts.
+ */
+function attachTwinLayer(map: maplibregl.Map, onReady: (layer: TwinLayer) => void): void {
+  if (map.getLayer(TWIN_LAYER_ID)) return;
+  void import('@/lib/engine/tiles/TwinLayer')
+    .then(({ TwinLayer }) => {
+      if (map.getLayer(TWIN_LAYER_ID)) return;
+      const layer = new TwinLayer(map, { minZoom: 13 });
+      map.addLayer(layer);
+      onReady(layer);
+    })
+    .catch((err: unknown) => {
+      console.warn('3D twin layer unavailable:', err instanceof Error ? err.message : err);
+    });
 }
 
 export const SolidMap: React.FC<SolidMapProps> = ({
   route = null,
   parkingZones = [],
-  liveVehicles = [],
+  liveFrame = null,
+  liveAt = null,
   initialCenter = [-0.1278, 51.5074],
   initialZoom = 11,
+  revealed = true,
   onMapReady,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
-  const liveMarkersRef = useRef<maplibregl.Marker[]>([]);
+  // Live fleet markers, keyed by vehicle id so they can glide in place rather than be rebuilt.
+  const liveMarkersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
+  // The 3D twin layer, once its lazy chunk has loaded — draws the fleet as instanced meshes.
+  const twinLayerRef = useRef<TwinLayer | null>(null);
   // WebGL-free tier. Only one engine is ever live at a time — which one is decided once, on mount.
   const leafletMapRef = useRef<L.Map | null>(null);
   const leafletMarkersRef = useRef<L.Marker[]>([]);
-  const leafletLiveMarkersRef = useRef<L.Marker[]>([]);
+  const leafletLiveMarkersRef = useRef<Map<string, L.Marker>>(new Map());
+  // Dead-reckons the 15s telemetry frames into a smooth 60fps fleet between fetches.
+  const interpolatorRef = useRef(new MotionInterpolator());
   const loadedRef = useRef(false);
   const fallbackTriedRef = useRef(false);
+  // One-shot guard so the intro fly-in only ever runs once per map instance.
+  const flownInRef = useRef(false);
   const routeRef = useRef(route);
   const parkingRef = useRef(parkingZones);
-  const liveVehiclesRef = useRef(liveVehicles);
+  // Weather (rain + wind) driving the water, sky and canopy; refreshed on a slow poll.
+  const weatherRef = useRef<WeatherState>(CALM_WEATHER);
+  // Latest scrub instant, and the initial centre, read by frame loops without re-subscribing them.
+  const liveAtRef = useRef<number | null>(liveAt);
+  const initialCenterRef = useRef(initialCenter);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [errorState, setErrorState] = useState<string | null>(null);
   // Set when the browser has no WebGL2: we drop to the Leaflet raster tier rather than show no map.
@@ -227,7 +320,35 @@ export const SolidMap: React.FC<SolidMapProps> = ({
   const [mapKey, setMapKey] = useState(0);
   routeRef.current = route;
   parkingRef.current = parkingZones;
-  liveVehiclesRef.current = liveVehicles;
+  liveAtRef.current = liveAt;
+
+  // Hand the twin layer the fleet as instanced meshes; before it loads (or without WebGL2),
+  // fall back to DOM markers so the fleet is always visible.
+  const applyLiveFleet = useCallback((fleet: LiveTwinVehicle[]) => {
+    const layer = twinLayerRef.current;
+    if (layer) {
+      layer.setLiveFleet(fleet);
+      return;
+    }
+    const map = mapInstanceRef.current;
+    if (map && map.loaded()) {
+      syncLiveVehiclesGL(map, fleet, liveMarkersRef.current);
+      return;
+    }
+    const leafletMap = leafletMapRef.current;
+    if (leafletMap) syncLiveVehiclesLeaflet(leafletMap, fleet, leafletLiveMarkersRef.current);
+  }, []);
+
+  // Once the twin layer is live it owns the fleet, so drop any DOM markers it supersedes.
+  const handleTwinLayerReady = useCallback((layer: TwinLayer) => {
+    twinLayerRef.current = layer;
+    // The twin may finish loading after the first forecast landed — hand it the wind now.
+    layer.setWindKmh(weatherRef.current.windKmh);
+    // …and the rain that feeds the river water's surface chop.
+    layer.setRiverWeather(weatherRef.current.precipitationMm);
+    liveMarkersRef.current.forEach((m) => m.remove());
+    liveMarkersRef.current.clear();
+  }, []);
 
   const retry = () => {
     fallbackTriedRef.current = false;
@@ -239,6 +360,8 @@ export const SolidMap: React.FC<SolidMapProps> = ({
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current || leafletMapRef.current) return;
+    twinLayerRef.current = null;
+    flownInRef.current = false;
     if (!webgl2Supported()) {
       // MapLibre cannot start without WebGL2, so render raster tiles with Leaflet, which
       // needs no GPU. Route, parking and turn-by-turn all keep working.
@@ -265,13 +388,12 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       );
       drawRouteLeaflet(leafletMap, routeRef.current);
       drawParkingLeaflet(leafletMap, parkingRef.current, leafletMarkersRef.current);
-      drawLiveVehiclesLeaflet(leafletMap, liveVehiclesRef.current, leafletLiveMarkersRef.current);
       onMapReady?.(leafletView(leafletMap));
       return () => {
         leafletMarkersRef.current.forEach((m) => m.remove());
         leafletMarkersRef.current = [];
         leafletLiveMarkersRef.current.forEach((m) => m.remove());
-        leafletLiveMarkersRef.current = [];
+        leafletLiveMarkersRef.current.clear();
         leafletMap.remove();
         leafletMapRef.current = null;
         loadedRef.current = false;
@@ -284,8 +406,10 @@ export const SolidMap: React.FC<SolidMapProps> = ({
         container: mapContainerRef.current,
         style: baseStyle(),
         center: initialCenter,
-        zoom: initialZoom,
-        pitch: 45,
+        // Open flat and zoomed out; the intro fly-in eases this into the pitched 3D twin
+        // view once the map is revealed (see the flight effect below).
+        zoom: initialZoom - INTRO_ZOOM_OUT,
+        pitch: INTRO_PITCH,
         bearing: 0,
         attributionControl: { compact: true },
       });
@@ -312,9 +436,10 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       add3DBuildings(map);
       setupRouteLayers(map);
       setupTerrain(map);
+      setupAnimatedWater(map);
+      attachTwinLayer(map, handleTwinLayerReady);
       drawRoute(map, routeRef.current);
       drawParking(map, parkingRef.current, markersRef.current);
-      drawLiveVehicles(map, liveVehiclesRef.current, liveMarkersRef.current);
     });
     map.on('load', () => {
       loadedRef.current = true;
@@ -323,9 +448,10 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       map.resize();
       setupRouteLayers(map);
       setupTerrain(map);
+      setupAnimatedWater(map);
+      attachTwinLayer(map, handleTwinLayerReady);
       drawRoute(map, routeRef.current);
       drawParking(map, parkingRef.current, markersRef.current);
-      drawLiveVehicles(map, liveVehiclesRef.current, liveMarkersRef.current);
     });
     map.on('error', (e) => {
       const detail = e.error instanceof Error ? e.error.message : String(e.error ?? e);
@@ -379,7 +505,7 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       liveMarkersRef.current.forEach((m) => m.remove());
-      liveMarkersRef.current = [];
+      liveMarkersRef.current.clear();
       map.remove();
       mapInstanceRef.current = null;
       loadedRef.current = false;
@@ -387,6 +513,28 @@ export const SolidMap: React.FC<SolidMapProps> = ({
     // Retry remounts via mapKey; center/zoom are initial-only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapKey]);
+
+  // Intro fly-in: once the map is revealed (onboarding dismissed — or immediately for returning
+  // users) ease from the flat intro pose into the pitched 3D twin view. One-shot, WebGL only —
+  // the Leaflet tier has no pitch to fly into, and a remount re-arms it.
+  useEffect(() => {
+    if (!revealed || !mapLoaded) return;
+    const map = mapInstanceRef.current;
+    if (!map || flownInRef.current) return;
+    flownInRef.current = true;
+    void resolveFlyInCenter(initialCenter).then((center) => {
+      if (mapInstanceRef.current !== map) return;
+      map.easeTo({
+        center,
+        zoom: initialZoom,
+        pitch: TARGET_PITCH,
+        bearing: BUILDING_BEARING_OFFSET,
+        duration: FLY_IN_DURATION_MS,
+      });
+    });
+    // initialCenter/initialZoom are initial-only; the flight must not re-run when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealed, mapLoaded]);
 
   useEffect(() => {
     const leafletMap = leafletMapRef.current;
@@ -408,15 +556,100 @@ export const SolidMap: React.FC<SolidMapProps> = ({
     if (map && map.loaded()) drawParking(map, parkingZones, markersRef.current);
   }, [parkingZones]);
 
+  // Glide the live fleet at 60fps: adopt each new telemetry frame, then dead-reckon it forward
+  // every animation frame. Sampling the clock (not the frame) is what turns a 15s tick into
+  // continuous motion; when scrubbed, `liveAt` pins the fleet to the instant being shown.
   useEffect(() => {
-    const leafletMap = leafletMapRef.current;
-    if (leafletMap) {
-      drawLiveVehiclesLeaflet(leafletMap, liveVehicles, leafletLiveMarkersRef.current);
+    const interpolator = interpolatorRef.current;
+    interpolator.setFrame(liveFrame);
+    // Hand the twin the latest EA river gauges; it eases them and lifts the water surface.
+    twinLayerRef.current?.setRiverGauges(liveFrame?.rivers ?? []);
+    // Keep the twin's day/night lighting pinned to the same instant as the fleet
+    // (live wall clock when not scrubbed, so the city darkens in real time).
+    twinLayerRef.current?.setEnvironmentTime(liveAt != null ? liveAt * 1000 : null);
+    if (!liveFrame) {
+      applyLiveFleet([]);
       return;
     }
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      applyLiveFleet(interpolator.sampleAt(liveAt ?? Date.now() / 1000));
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [liveFrame, liveAt, applyLiveFleet]);
+
+  // Keep the sky/horizon, hillshade and extruded-building tint on the same day/night +
+  // weather signal as the twin. Re-evaluated as each telemetry frame lands (live) and on
+  // every scrub (playback); the weather poll re-runs it when the rain or wind changes.
+  useEffect(() => {
     const map = mapInstanceRef.current;
-    if (map && map.loaded()) drawLiveVehicles(map, liveVehicles, liveMarkersRef.current);
-  }, [liveVehicles]);
+    if (!map || !loadedRef.current) return;
+    const center = map.getCenter();
+    const atMs = liveAt != null ? liveAt * 1000 : Date.now();
+    const env = dayNightState(atMs, center.lat, center.lng);
+    applyBuildingsNightLighting(map, env.isNight);
+    applyHillshadeNightLighting(map, env.isNight);
+    applyAtmosphere(map, atmosphereState(env, weatherRef.current.precipitationMm));
+  }, [liveFrame, liveAt, mapLoaded]);
+
+  // Weather: fetch Open-Meteo current conditions for the map centre, then refresh on a slow
+  // poll. Wind feeds the canopy sway on the twin; rain feeds the sky mist and water chop.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const map = mapInstanceRef.current;
+      const center = map
+        ? map.getCenter()
+        : { lat: initialCenterRef.current[1], lng: initialCenterRef.current[0] };
+      const weather = await fetchWeather(center.lat, center.lng);
+      if (cancelled || !weather) return;
+      weatherRef.current = weather;
+      twinLayerRef.current?.setWindKmh(weather.windKmh);
+      twinLayerRef.current?.setRiverWeather(weather.precipitationMm);
+      const live = mapInstanceRef.current;
+      if (!live || !loadedRef.current) return;
+      const atMs = liveAtRef.current != null ? liveAtRef.current * 1000 : Date.now();
+      applyAtmosphere(live, atmosphereState(dayNightState(atMs, center.lat, center.lng), weather.precipitationMm));
+    };
+    void load();
+    const timer = window.setInterval(load, WEATHER_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // `mapKey` re-arms the poll on retry; the centre is read live from the map instead.
+  }, [mapKey]);
+
+  // Animated water: scroll the ripple overlay over rivers, the Thames, estuaries and the sea
+  // at ~30fps. Rain thickens the surface, night cools it, wind drifts it faster. The layer
+  // no-ops where the style has no vector water (e.g. the raster fallback).
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    let raf = 0;
+    let lastDraw = 0;
+    const startedAt = performance.now();
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const now = performance.now();
+      if (now - lastDraw < WATER_FRAME_MS) return;
+      lastDraw = now;
+      const center = map.getCenter();
+      const atMs = liveAtRef.current != null ? liveAtRef.current * 1000 : Date.now();
+      const env = dayNightState(atMs, center.lat, center.lng);
+      const weather = weatherRef.current;
+      setWaterState(
+        map,
+        { chop: chopFromRain(weather.precipitationMm), windKmh: weather.windKmh, isNight: env.isNight },
+        (now - startedAt) / 1000,
+      );
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [mapLoaded, mapKey]);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-gray-950">
@@ -528,16 +761,37 @@ function vehicleElement(v: LiveTwinVehicle): HTMLDivElement {
   return el;
 }
 
-function drawLiveVehicles(map: maplibregl.Map, vehicles: LiveTwinVehicle[], markers: maplibregl.Marker[]): void {
-  markers.forEach((m) => m.remove());
-  markers.length = 0;
+/**
+ * Reconcile live-vehicle markers to a sampled fleet on the MapLibre tier. Markers are keyed by
+ * vehicle id and moved in place, so the fleet glides at 60fps instead of being rebuilt per frame.
+ */
+function syncLiveVehiclesGL(
+  map: maplibregl.Map,
+  vehicles: LiveTwinVehicle[],
+  markers: Map<string, maplibregl.Marker>,
+): void {
+  if (vehicles.length === 0 && markers.size === 0) return;
+  const seen = new Set<string>();
   for (const v of vehicles) {
-    markers.push(
+    seen.add(v.id);
+    const existing = markers.get(v.id);
+    if (existing) {
+      existing.setLngLat([v.lon, v.lat]);
+      continue;
+    }
+    markers.set(
+      v.id,
       new maplibregl.Marker(vehicleElement(v))
         .setLngLat([v.lon, v.lat])
         .setPopup(new maplibregl.Popup({ offset: 16 }).setText(v.label))
         .addTo(map),
     );
+  }
+  for (const [id, marker] of markers) {
+    if (!seen.has(id)) {
+      marker.remove();
+      markers.delete(id);
+    }
   }
 }
 
@@ -584,14 +838,32 @@ function drawParkingLeaflet(map: L.Map, zones: ParkingZone[], markers: L.Marker[
   }
 }
 
-function drawLiveVehiclesLeaflet(map: L.Map, vehicles: LiveTwinVehicle[], markers: L.Marker[]): void {
-  markers.forEach((m) => m.remove());
-  markers.length = 0;
+/** The Leaflet tier's twins of `syncLiveVehiclesGL`: same id-keyed, move-in-place behaviour. */
+function syncLiveVehiclesLeaflet(
+  map: L.Map,
+  vehicles: LiveTwinVehicle[],
+  markers: Map<string, L.Marker>,
+): void {
+  if (vehicles.length === 0 && markers.size === 0) return;
+  const seen = new Set<string>();
   for (const v of vehicles) {
-    markers.push(
+    seen.add(v.id);
+    const existing = markers.get(v.id);
+    if (existing) {
+      existing.setLatLng([v.lat, v.lon]);
+      continue;
+    }
+    markers.set(
+      v.id,
       L.marker([v.lat, v.lon], { icon: L.divIcon({ html: vehicleElement(v), className: '', iconSize: [10, 10] }) })
         .bindPopup(v.label)
         .addTo(map),
     );
+  }
+  for (const [id, marker] of markers) {
+    if (!seen.has(id)) {
+      map.removeLayer(marker);
+      markers.delete(id);
+    }
   }
 }

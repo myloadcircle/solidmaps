@@ -3,6 +3,7 @@ import type {
   LatLon,
   LiveTelemetryFrame,
   ParkingResponse,
+  RiverGaugeReading,
   RouteRequest,
   RouteResponse,
   User,
@@ -94,6 +95,8 @@ export const api = {
    */
   liveVehicles: (at?: number) =>
     request<LiveTelemetryFrame>(`/live/vehicles${typeof at === 'number' ? `?at=${Math.floor(at)}` : ''}`),
+  /** Live Environment Agency river gauges driving the animated river water surface. */
+  liveRivers: () => request<RiverGaugeReading[]>('/live/rivers'),
   vehicleProfiles: () => request<VehicleProfile[]>('/vehicle-profile'),
   saveVehicleProfile: (p: Omit<VehicleProfile, 'id' | 'user_id'>) =>
     request<VehicleProfile>('/vehicle-profile', { method: 'POST', body: JSON.stringify(p) }),

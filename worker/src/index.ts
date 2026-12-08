@@ -7,6 +7,8 @@ import type {
   Mode,
   ParkingResponse,
   ParkingZone,
+  RiverGaugeReading,
+  RiverGaugeStage,
   RouteRequest,
   RouteResponse,
   RouteStep,
@@ -1166,6 +1168,132 @@ function simulateFleet(atUnix: number): LiveTwinVehicle[] {
   return LIVE_CORRIDORS.map((corridor) => corridorVehicle(corridor, atUnix));
 }
 
+/** Environment Agency real-time flood-monitoring API (keyless, Open Government Licence). */
+const EA_API_BASE = 'https://environment.data.gov.uk/flood-monitoring';
+/** Stations polled per refresh — enough to cover the reaches the twin renders. */
+const EA_STATION_LIMIT = 250;
+/** Gauge levels refresh upstream every 15 min; cache the joined feed for 5. */
+const EA_CACHE_TTL_SECONDS = 300;
+const EA_CACHE_KEY = 'ea:rivers:v1';
+/** Level at or above this multiple of a station's typical high counts as the top tier. */
+const EA_ALERT_RATIO = 1.2;
+
+/** The subset of an EA station record the feed needs. */
+interface EaStation {
+  notation?: string;
+  stationReference?: string;
+  label?: string;
+  lat?: number;
+  long?: number;
+  riverName?: string;
+  measures?: Array<{ '@id'?: string; parameter?: string; qualifier?: string }>;
+  stageScale?: { typicalRangeHigh?: number; typicalRangeLow?: number };
+}
+
+/** The subset of an EA reading record the feed needs. */
+interface EaReading {
+  measure?: string;
+  dateTime?: string;
+  value?: number;
+}
+
+/** Classify a level against the station's typical high. Unknown range ⇒ always normal. */
+function eaStage(level: number, typicalHigh: number | null): RiverGaugeStage {
+  if (typicalHigh === null || !Number.isFinite(typicalHigh) || typicalHigh <= 0) return 'normal';
+  if (level >= typicalHigh * EA_ALERT_RATIO) return 'alert';
+  if (level >= typicalHigh) return 'elevated';
+  return 'normal';
+}
+
+/**
+ * Fetch and join the Environment Agency's live river gauges: station metadata (position,
+ * river, typical range) from the full station view, plus each measure's latest reading.
+ * Best-effort — any upstream failure yields `[]` so the twin's water simply idles rather
+ * than the whole telemetry feed erroring.
+ */
+async function fetchRiverGauges(env: Env): Promise<RiverGaugeReading[]> {
+  if (env.CACHE) {
+    const cached = await env.CACHE.get(EA_CACHE_KEY);
+    if (cached) {
+      try {
+        return JSON.parse(cached) as RiverGaugeReading[];
+      } catch {
+        // Corrupt cache entry — fall through and refetch.
+      }
+    }
+  }
+
+  try {
+    const stationsUrl =
+      `${EA_API_BASE}/id/stations?parameter=level&qualifier=Stage&_view=full&_limit=${EA_STATION_LIMIT}`;
+    const readingsUrl = `${EA_API_BASE}/data/readings?latest&parameter=level&_limit=1000`;
+    const [stationsRes, readingsRes] = await Promise.all([
+      fetch(stationsUrl, { headers: { Accept: 'application/json', 'User-Agent': USER_AGENT } }),
+      fetch(readingsUrl, { headers: { Accept: 'application/json', 'User-Agent': USER_AGENT } }),
+    ]);
+    if (!stationsRes.ok || !readingsRes.ok) return [];
+
+    const stationsBody = (await stationsRes.json()) as { items?: EaStation[] };
+    const readingsBody = (await readingsRes.json()) as EaReading[] | EaReading;
+    // `?latest` on the collection is an array; on a single measure it is a bare object.
+    const readings = Array.isArray(readingsBody) ? readingsBody : [readingsBody];
+
+    const latestByMeasure = new Map<string, EaReading>();
+    for (const reading of readings) {
+      if (reading?.measure) latestByMeasure.set(reading.measure, reading);
+    }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const rivers: RiverGaugeReading[] = [];
+    for (const station of stationsBody.items ?? []) {
+      const lat = Number(station.lat);
+      const lon = Number(station.long);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+
+      const measure = (station.measures ?? []).find(
+        (m) => m.parameter === 'level' && m.qualifier === 'Stage',
+      );
+      const measureId = measure?.['@id'];
+      if (!measureId) continue;
+
+      const reading = latestByMeasure.get(measureId);
+      const level = Number(reading?.value);
+      if (!Number.isFinite(level)) continue;
+
+      const typicalHigh = Number(station.stageScale?.typicalRangeHigh);
+      const typicalLow = Number(station.stageScale?.typicalRangeLow);
+      const observedAt = reading?.dateTime ? Date.parse(reading.dateTime) : NaN;
+
+      rivers.push({
+        id: station.stationReference ?? station.notation ?? measureId,
+        label: station.label ?? 'River gauge',
+        riverName: station.riverName ?? '',
+        lat: Math.round(lat * 1e6) / 1e6,
+        lon: Math.round(lon * 1e6) / 1e6,
+        level_m: level,
+        typicalRangeHigh_m: Number.isFinite(typicalHigh) ? typicalHigh : null,
+        typicalRangeLow_m: Number.isFinite(typicalLow) ? typicalLow : null,
+        stage: eaStage(level, Number.isFinite(typicalHigh) ? typicalHigh : null),
+        observed_at: Number.isFinite(observedAt) ? Math.floor(observedAt / 1000) : nowSec,
+      });
+    }
+
+    if (env.CACHE) {
+      await env.CACHE.put(EA_CACHE_KEY, JSON.stringify(rivers), {
+        expirationTtl: EA_CACHE_TTL_SECONDS,
+      }).catch(() => {});
+    }
+    return rivers;
+  } catch {
+    return [];
+  }
+}
+
+/** Live Environment Agency river gauges, for callers that only want the water feed. */
+async function handleLiveRivers(_url: URL, env: Env): Promise<Response> {
+  return json(await fetchRiverGauges(env), 200, env);
+}
+
 /**
  * Live 3D UK Twin telemetry. Returns the whole fleet at `at` (unix seconds, snapped
  * to the 15s tick), or now when omitted. Frames for the current tick are persisted to
@@ -1215,6 +1343,7 @@ async function handleLiveVehicles(url: URL, env: Env, ctx: ExecutionContext): Pr
     tick_seconds: LIVE_TICK_SECONDS,
     window_start: windowStart,
     vehicles,
+    rivers: await fetchRiverGauges(env),
   };
   return json(frame, 200, env);
 }
@@ -1612,6 +1741,7 @@ export default {
       else if (seg[1] === 'feedback' && request.method === 'POST') inner = await handleFeedback(request, env);
       else if (seg[1] === 'tiles' && request.method === 'GET') inner = await handleTiles(url, env, ctx);
       else if (seg[1] === 'live' && seg[2] === 'vehicles' && request.method === 'GET') inner = await handleLiveVehicles(url, env, ctx);
+      else if (seg[1] === 'live' && seg[2] === 'rivers' && request.method === 'GET') inner = await handleLiveRivers(url, env);
       else if (seg[1] === 'billing' && seg[2] === 'create-checkout' && request.method === 'POST') inner = await handleCreateCheckout(request, env);
       else if (seg[1] === 'billing' && seg[2] === 'entitlement' && request.method === 'POST') inner = await handleBillingEntitlement(request, env);
       else if (seg[1] === 'billing' && seg[2] === 'webhook' && request.method === 'POST') inner = await handleStripeWebhook(request, env);

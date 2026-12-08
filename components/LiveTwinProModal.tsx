@@ -22,30 +22,56 @@ export default function LiveTwinProModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="solidmaps-pro-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
       <div
         className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-xl font-bold">Unlock SolidMaps Pro</h2>
+        <span className="inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300">
+          60s Live Twin Preview Ended
+        </span>
+        <h2 id="solidmaps-pro-title" className="mt-3 text-xl font-bold">
+          Keep the Live 3D UK Twin Unlocked
+        </h2>
         <p className="mt-2 text-sm text-slate-300">
-          Your free 3D Live Twin preview has ended. Go Pro for the full UK twin.
+          Your 60-second preview of real-time UK transit, waterways and 48-hour time travel has wrapped
+          up. Upgrade to <strong className="font-semibold text-slate-100">SolidMaps Pro</strong> for
+          continuous access — standard navigation stays active either way.
         </p>
-        <ul className="mt-3 space-y-1 text-sm text-slate-300">
-          <li>· Continuous live 15-second UK telemetry — buses, rail and rivers</li>
-          <li>· 48-hour historical playback scrubbing along your route</li>
-          <li>· Full turn-by-turn navigation with low-bridge HGV routing</li>
+        <ul className="mt-3 space-y-1.5 text-sm text-slate-300">
+          <li>
+            <strong className="font-semibold text-slate-200">15s Live Transit &amp; River Feed</strong> —
+            snapped buses, rail and EA gauges
+          </li>
+          <li>
+            <strong className="font-semibold text-slate-200">48-Hour Playback Scrubber</strong> — replay
+            past traffic, weather and water levels
+          </li>
+          <li>
+            <strong className="font-semibold text-slate-200">3D UK LiDAR &amp; Streetscapes</strong> —
+            full buildings, trees and dusk lighting
+          </li>
         </ul>
         <button
           type="button"
           onClick={onUpgrade}
           disabled={isUpgrading}
-          className="mt-4 block w-full rounded-xl bg-sky-600 py-3 text-center font-semibold disabled:opacity-60"
+          className="mt-5 block w-full rounded-xl bg-sky-600 py-3 text-center font-semibold disabled:opacity-60"
         >
-          {isUpgrading ? 'Opening checkout…' : `Unlock Pro — ${priceLabel}`}
+          {isUpgrading ? 'Opening checkout…' : `Unlock SolidMaps Pro (${priceLabel})`}
         </button>
-        <button onClick={onClose} className="mt-3 w-full rounded-xl border border-slate-600 py-2 text-sm">
-          Continue with standard navigation
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-3 w-full rounded-xl border border-slate-600 py-2 text-sm"
+        >
+          Continue with Standard Navigation
         </button>
       </div>
     </div>

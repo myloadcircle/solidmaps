@@ -105,6 +105,35 @@ export interface LiveTwinVehicle {
   speed_kph: number;
 }
 
+/** Flood-monitoring stage classification for a river gauge, derived from its level. */
+export type RiverGaugeStage = 'normal' | 'elevated' | 'alert';
+
+/**
+ * One Environment Agency river-gauge reading, joined to its station metadata. Levels are
+ * metres above the station's own datum (EA publish `mASD`/`mAOD`), so they are comparable
+ * only within a station — never across stations.
+ */
+export interface RiverGaugeReading {
+  /** Station reference / notation, e.g. "1029TH". */
+  id: string;
+  /** Human-readable station label. */
+  label: string;
+  /** River the station monitors, e.g. "River Dikler". */
+  riverName: string;
+  lat: number;
+  lon: number;
+  /** Latest stage, metres above the station datum. */
+  level_m: number;
+  /** Typical high end of the station's range, metres (null when unpublished). */
+  typicalRangeHigh_m: number | null;
+  /** Typical low end of the station's range, metres (null when unpublished). */
+  typicalRangeLow_m: number | null;
+  /** Runoff classification derived from `level_m` against the typical range. */
+  stage: RiverGaugeStage;
+  /** Unix seconds the reading was observed. */
+  observed_at: number;
+}
+
 /** One telemetry frame: the whole simulated fleet at an instant, on the live 15s cadence. */
 export interface LiveTelemetryFrame {
   /** Unix seconds this frame represents, snapped to `tick_seconds`. */
@@ -114,4 +143,10 @@ export interface LiveTelemetryFrame {
   /** Earliest instant the 48-hour playback window reaches back to (unix seconds). */
   window_start: number;
   vehicles: LiveTwinVehicle[];
+  /**
+   * Live Environment Agency river gauges at the same instant, driving the animated river
+   * water surface. Environment state rather than a per-tick sample, so playback frames
+   * carry the current gauges too.
+   */
+  rivers: RiverGaugeReading[];
 }
