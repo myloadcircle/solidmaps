@@ -13,7 +13,7 @@ import RolloutAnnouncement, {
   markRolloutSeen,
 } from '@/components/RolloutAnnouncement';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
+import { api, setToken } from '@/lib/api';
 import type { BridgeCheck } from '@/lib/bridges';
 import type { LatLon, Mode, ParkingZone, RouteResponse } from '@/shared/types';
 
@@ -62,6 +62,30 @@ export default function Home() {
     params.delete('upgrade');
     const qs = params.toString();
     window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  }, [refresh]);
+
+  // Returning from Stripe Checkout: exchange the `cs_…` session for a signed token, then clean the URL.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('checkout_session_id');
+    if (!sessionId) return;
+    api
+      .billingEntitlement({ sessionId })
+      .then(async (entitlement) => {
+        if (entitlement.token) setToken(entitlement.token);
+        if (entitlement.isPro) {
+          await refresh();
+          setProToast(true);
+        }
+      })
+      .catch(() => {
+        // The Stripe webhook still syncs Pro shortly after; don't block the UI on this.
+      })
+      .finally(() => {
+        params.delete('checkout_session_id');
+        const qs = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      });
   }, [refresh]);
 
   const handleMapReady = useCallback((map: MapView) => {

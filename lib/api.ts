@@ -43,6 +43,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+export interface BillingEntitlement {
+  isPro: boolean;
+  token?: string;
+  priceLabel: string;
+}
+
 export const api = {
   issueToken: (email: string) =>
     request<{ token: string; user: User }>('/auth/issue', {
@@ -50,6 +56,18 @@ export const api = {
       body: JSON.stringify({ email }),
     }),
   getUser: () => request<User>('/auth/me'),
+  /** Start a Stripe Checkout subscription session; returns the hosted checkout URL. */
+  createCheckout: (returnUrl?: string) =>
+    request<{ checkoutUrl: string }>('/billing/create-checkout', {
+      method: 'POST',
+      body: JSON.stringify(returnUrl ? { returnUrl } : {}),
+    }),
+  /** Resolve Pro entitlement: exchange a `cs_…` session, validate a stored token, or probe anonymously. */
+  billingEntitlement: (payload: { sessionId?: string; token?: string }) =>
+    request<BillingEntitlement>('/billing/entitlement', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   /** Driver suggestion box (satnav rollout). */
   sendFeedback: (category: string, message: string) =>
     request<{ ok: boolean }>('/feedback', {

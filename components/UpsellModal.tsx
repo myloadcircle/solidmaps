@@ -1,7 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { useState } from 'react';
 import { api } from '@/lib/api';
 
 interface UpsellModalProps {
@@ -10,27 +9,24 @@ interface UpsellModalProps {
 }
 
 export default function UpsellModal({ feature, onClose }: UpsellModalProps) {
-  const { user } = useAuth();
-  const upgradeUrl = process.env.NEXT_PUBLIC_UPGRADE_URL;
   const [truckId, setTruckId] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'error'>('idle');
   const [msg, setMsg] = useState<string | null>(null);
-
-  // Attach the signed-in user so the Stripe webhook can flip the right account to Pro.
-  const checkoutUrl = useMemo(() => {
-    if (!upgradeUrl) return null;
-    if (!user) return upgradeUrl;
-    try {
-      const url = new URL(upgradeUrl);
-      url.searchParams.set('client_reference_id', user.id);
-      if (user.email) url.searchParams.set('prefilled_email', user.email);
-      return url.toString();
-    } catch {
-      return upgradeUrl;
-    }
-  }, [upgradeUrl, user]);
+  const [checkout, setCheckout] = useState<'idle' | 'busy' | 'error'>('idle');
 
   if (!feature) return null;
+
+  // The worker attaches the signed-in user (or lets Stripe collect the email) and returns a hosted URL.
+  const startCheckout = () => {
+    setCheckout('busy');
+    api
+      .createCheckout(window.location.origin)
+      .then((res) => {
+        window.location.href = res.checkoutUrl;
+      })
+      .catch(() => setCheckout('error'));
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div
@@ -97,13 +93,17 @@ export default function UpsellModal({ feature, onClose }: UpsellModalProps) {
           </p>
         </div>
 
-        {checkoutUrl ? (
-          <a href={checkoutUrl} className="mt-4 block rounded-xl bg-sky-600 py-3 text-center font-semibold">
-            Upgrade now
-          </a>
-        ) : (
-          <p className="mt-4 rounded-xl border border-slate-700 bg-slate-800/60 px-3 py-2 text-center text-xs text-slate-400">
-            Direct billing isn't open yet — use TruckRoute Pro above, or check back soon.
+        <button
+          type="button"
+          onClick={startCheckout}
+          disabled={checkout === 'busy'}
+          className="mt-4 block w-full rounded-xl bg-sky-600 py-3 text-center font-semibold disabled:opacity-60"
+        >
+          {checkout === 'busy' ? 'Opening checkout…' : 'Upgrade now'}
+        </button>
+        {checkout === 'error' && (
+          <p className="mt-2 text-center text-xs text-rose-400" role="alert">
+            Could not open checkout — please try again.
           </p>
         )}
         <button onClick={onClose} className="mt-3 w-full rounded-xl border border-slate-600 py-2 text-sm">

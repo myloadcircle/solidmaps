@@ -42,6 +42,12 @@ export interface Env {
   PARKING_API_URL?: string;
   ALLOWED_ORIGIN?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /** Stripe secret API key (sk_…) for creating Checkout sessions and verifying them. */
+  STRIPE_SECRET_KEY?: string;
+  /** Stripe Price ID (price_…) for the SolidMaps Pro subscription. */
+  STRIPE_PRICE_ID?: string;
+  /** Canonical app origin used as the post-checkout return target (e.g. https://solidmap.app). */
+  APP_ORIGIN?: string;
   /** RevenueCat secret API key (sk_…) for TruckRoute Pro entitlement validation. Owner mints. */
   REVCAT_SECRET_KEY?: string;
 }
@@ -337,6 +343,26 @@ async function onSubscriptionEnded(obj: Record<string, unknown>, env: Env): Prom
     .run();
 }
 
+/** Mirror a live subscription's status/period end onto the owning user row. */
+async function onSubscriptionUpdated(obj: Record<string, unknown>, env: Env): Promise<void> {
+  const customerId = typeof obj.customer === 'string' ? obj.customer : null;
+  if (!customerId) return;
+  const status = typeof obj.status === 'string' ? obj.status : '';
+  // Grace period: past_due keeps Pro access until Stripe lapses the period.
+  const active = status === 'active' || status === 'trialing' || status === 'past_due';
+  const periodEnd = typeof obj.current_period_end === 'number' ? obj.current_period_end : null;
+  const subscriptionId = typeof obj.id === 'string' ? obj.id : null;
+  await env.DB.prepare(
+    `UPDATE users
+        SET subscription_tier = ?,
+            pro_until = ?,
+            stripe_subscription_id = COALESCE(?, stripe_subscription_id)
+      WHERE stripe_customer_id = ?`,
+  )
+    .bind(active ? 'pro' : 'free', periodEnd, subscriptionId, customerId)
+    .run();
+}
+
 /** Stripe webhook: flip Pro membership on checkout, revoke on lapse. Idempotent by event id. */
 async function handleStripeWebhook(request: Request, env: Env): Promise<Response> {
   const secret = env.STRIPE_WEBHOOK_SECRET;
@@ -363,6 +389,7 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
   try {
     const object = event.data?.object ?? {};
     if (type === 'checkout.session.completed') await onCheckoutCompleted(object, env);
+    else if (type === 'customer.subscription.updated') await onSubscriptionUpdated(object, env);
     else if (type === 'customer.subscription.deleted' || type === 'invoice.payment_failed') {
       await onSubscriptionEnded(object, env);
     }
@@ -376,6 +403,160 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
       .run();
   }
   return json({ received: true }, 200, env);
+}
+
+/** Display label for the Pro plan (see docs/monetisation.md). */
+const PRO_PRICE_LABEL = '£4.99/month';
+
+/** Resolve the post-checkout return origin, refusing anything off the allowlist (no open redirect). */
+function safeReturnOrigin(returnUrl: string | undefined, env: Env): string {
+  const fallback = (env.APP_ORIGIN ?? 'https://solidmap.app').replace(/\/+$/, '');
+  if (!returnUrl) return fallback;
+  try {
+    const origin = new URL(returnUrl).origin;
+    if (ALLOWED_ORIGINS.includes(origin) || origin === fallback) return origin;
+    if (/^https:\/\/[a-z0-9-]+\.solidmaps(-site)?\.pages\.dev$/.test(origin)) return origin;
+  } catch {
+    // Unparseable return URL: fall through to the canonical origin.
+  }
+  return fallback;
+}
+
+/** Find the account for an email, creating one if Stripe knows the buyer but SolidMaps does not. */
+async function findOrCreateUser(email: string, env: Env): Promise<string | null> {
+  const norm = email.trim().toLowerCase();
+  if (!EMAIL_RE.test(norm)) return null;
+  const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?')
+    .bind(norm)
+    .first<{ id: string }>();
+  if (existing?.id) return existing.id;
+  const id = crypto.randomUUID();
+  try {
+    await env.DB.prepare('INSERT INTO users (id, email) VALUES (?, ?)').bind(id, norm).run();
+    return id;
+  } catch {
+    const again = await env.DB.prepare('SELECT id FROM users WHERE email = ?')
+      .bind(norm)
+      .first<{ id: string }>();
+    return again?.id ?? null;
+  }
+}
+
+/** Start a Stripe Checkout subscription session for SolidMaps Pro and hand back its hosted URL. */
+async function handleCreateCheckout(request: Request, env: Env): Promise<Response> {
+  if (!env.STRIPE_SECRET_KEY) return fail('Billing is not configured', 503, env);
+  if (!env.STRIPE_PRICE_ID) return fail('Billing price is not configured', 503, env);
+  const user = await authUser(request, env);
+  const body = (await request.json().catch(() => null)) as { returnUrl?: string; email?: string } | null;
+  const origin = safeReturnOrigin(body?.returnUrl, env);
+  const email = user?.email ?? (typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '');
+
+  const form = new URLSearchParams();
+  form.set('mode', 'subscription');
+  form.set('line_items[0][price]', env.STRIPE_PRICE_ID);
+  form.set('line_items[0][quantity]', '1');
+  form.set('allow_promotion_codes', 'true');
+  form.set('success_url', `${origin}/?checkout_session_id={CHECKOUT_SESSION_ID}`);
+  form.set('cancel_url', `${origin}/`);
+  if (user) form.set('client_reference_id', user.id);
+  if (email && EMAIL_RE.test(email)) form.set('customer_email', email);
+
+  const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: form,
+  });
+  if (!res.ok) {
+    console.error('stripe checkout session error', res.status, await res.text().catch(() => ''));
+    return fail('Could not start checkout right now', 502, env);
+  }
+  const session = (await res.json()) as { url?: string };
+  if (!session.url) return fail('Stripe did not return a checkout URL', 502, env);
+  return json({ checkoutUrl: session.url }, 200, env);
+}
+
+interface StripeCheckoutSession {
+  id?: string;
+  status?: string;
+  payment_status?: string;
+  client_reference_id?: string | null;
+  customer?: string | { id?: string } | null;
+  subscription?: string | { id?: string } | null;
+  customer_email?: string | null;
+  customer_details?: { email?: string | null } | null;
+}
+
+/**
+ * Entitlement endpoint. Three modes, in priority order:
+ *  1. `{ sessionId }` — verify a completed Checkout session, flip the user to Pro, mint a token.
+ *  2. `{ token }`     — validate an existing token against D1 (reload persistence).
+ *  3. `{}`            — anonymous probe, always free.
+ */
+async function handleBillingEntitlement(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as { sessionId?: string; token?: string } | null;
+
+  const sessionId = typeof body?.sessionId === 'string' ? body.sessionId.trim() : '';
+  if (sessionId) {
+    if (!env.STRIPE_SECRET_KEY) return fail('Billing is not configured', 503, env);
+    if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return fail('Invalid checkout session', 400, env);
+    const res = await fetch(
+      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+      { headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } },
+    );
+    if (res.status === 404) return fail('Checkout session not found', 404, env);
+    if (!res.ok) return fail('Could not verify checkout right now', 502, env);
+    const session = (await res.json()) as StripeCheckoutSession;
+    const paid =
+      session.payment_status === 'paid' ||
+      session.payment_status === 'no_payment_required' ||
+      session.status === 'complete';
+    if (!paid) return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
+
+    const customerId =
+      typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null);
+    const subscriptionId =
+      typeof session.subscription === 'string' ? session.subscription : (session.subscription?.id ?? null);
+    const email = session.customer_email ?? session.customer_details?.email ?? null;
+
+    let userId: string | null = null;
+    if (session.client_reference_id) {
+      const byId = await env.DB.prepare('SELECT id FROM users WHERE id = ?')
+        .bind(session.client_reference_id)
+        .first<{ id: string }>();
+      userId = byId?.id ?? null;
+    }
+    if (!userId && email) userId = await findOrCreateUser(email, env);
+    if (!userId) return fail('Could not match this checkout to an account', 409, env);
+
+    await env.DB.prepare(
+      `UPDATE users
+          SET subscription_tier = 'pro',
+              stripe_customer_id = COALESCE(?, stripe_customer_id),
+              stripe_subscription_id = COALESCE(?, stripe_subscription_id),
+              pro_since = COALESCE(pro_since, unixepoch())
+        WHERE id = ?`,
+    )
+      .bind(customerId, subscriptionId, userId)
+      .run();
+
+    return json({ isPro: true, token: await issueToken(userId, env), priceLabel: PRO_PRICE_LABEL }, 200, env);
+  }
+
+  const token = typeof body?.token === 'string' ? body.token : '';
+  if (token) {
+    const userId = await verifyToken(token, env);
+    if (!userId) return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
+    const row = await env.DB.prepare('SELECT subscription_tier, pro_until FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ subscription_tier: string; pro_until: number | null }>();
+    if (!row) return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
+    return json({ isPro: resolveTier(row) === 'pro', token, priceLabel: PRO_PRICE_LABEL }, 200, env);
+  }
+
+  return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
 }
 
 /** Play Data safety: account + all owned records must be deletable in-app. */
@@ -1298,6 +1479,9 @@ export default {
       else if (seg[1] === 'matrix' && request.method === 'POST') inner = await handleMatrix(request, env);
       else if (seg[1] === 'feedback' && request.method === 'POST') inner = await handleFeedback(request, env);
       else if (seg[1] === 'tiles' && request.method === 'GET') inner = await handleTiles(url, env, ctx);
+      else if (seg[1] === 'billing' && seg[2] === 'create-checkout' && request.method === 'POST') inner = await handleCreateCheckout(request, env);
+      else if (seg[1] === 'billing' && seg[2] === 'entitlement' && request.method === 'POST') inner = await handleBillingEntitlement(request, env);
+      else if (seg[1] === 'billing' && seg[2] === 'webhook' && request.method === 'POST') inner = await handleStripeWebhook(request, env);
       else if (seg[1] === 'stripe' && seg[2] === 'webhook' && request.method === 'POST') inner = await handleStripeWebhook(request, env);
       else inner = fail('Not found', 404, env);
       return withCors(inner, request, env);
