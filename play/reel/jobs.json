@@ -1,0 +1,29 @@
+[
+  {
+    "card": {
+      "id": "01-onboarding",
+      "file": "C:\\DEV\\solidmaps\\play\\screenshots\\01-onboarding-1080x2160.png",
+      "prompt": "Subtle slow cinematic push-in on the softly blurred map background, gentle parallax drift, the blue location pin floats with a faint bob, delicate light shimmer and shallow depth of field. Keep the interface text sharp, stable and completely unchanged. Smooth, premium, seamless."
+    },
+    "id": "ec43f0e1415248da8dfe3aa2008d81c5",
+    "imageUrl": "https://d2h7xmz5gqybh9.cloudfront.net/media/images/202612081949-bf177ab7-176b-4e19-9e5b-3330264e8d68.png"
+  },
+  {
+    "card": {
+      "id": "02-route-parking",
+      "file": "C:\\DEV\\solidmaps\\play\\screenshots\\02-route-parking-1080x2160.png",
+      "prompt": "Subtle slow zoom over the London street map, gentle drifting parallax on the map tiles, the route line softly pulses with a warm glow, faint shimmer over the parking list. All labels and interface text stay crisp, stable and legible. Smooth, premium, seamless."
+    },
+    "id": "a739c16c3c3a4fe2ac1db9b90b82a0b4",
+    "imageUrl": "https://d2h7xmz5gqybh9.cloudfront.net/media/images/202612081949-2b566518-cccc-45a8-bd89-d7ea37c9c284.png"
+  },
+  {
+    "card": {
+      "id": "03-truck-warnings",
+      "file": "C:\\DEV\\solidmaps\\play\\screenshots\\03-truck-warnings-1080x2160.png",
+      "prompt": "Subtle slow push-in with a faint ambient screen glow, a gentle warm highlight pulse sweeps across the amber warning banners. All warning text and interface labels stay perfectly sharp, stable and unchanged. Smooth, premium, seamless."
+    },
+    "id": "3697de383c014c6385dde67fbd6c1320",
+    "imageUrl": "https://d2h7xmz5gqybh9.cloudfront.net/media/images/202612081949-08b3edc0-031b-413d-ae05-b586cc7da93d.png"
+  }
+]

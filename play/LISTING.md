@@ -66,6 +66,13 @@ Live 15-Second UK Telemetry: Watch snapped buses, rail, and Environment Agency r
 | Phone screenshot 1 | `../screenshots/01-onboarding-1080x2160.png` |
 | Phone screenshot 2 | `../screenshots/02-route-parking-1080x2160.png` |
 | Phone screenshot 3 | `../screenshots/03-truck-warnings-1080x2160.png` |
+| Promo video (unlisted YouTube URL) | `reel/solidmaps-reel-30s-9x16-vo.mp4` (1080x2160, 30.0s, 12.2 MB) |
+
+**Promo video** — Play's store-listing promo slot takes a YouTube **link** (it does not accept a
+direct video upload). Range: 30s-2min, min 1080p, 16:9 or 9:16 both accepted. The finished reel
+above (30.0s, 1080x2160, Daniel VO) is within range — upload it to YouTube as **Unlisted**, then
+paste that URL into Console -> Main store listing -> Promo video. Source clips + assembly live in
+`reel/`; regenerate with `node reel/assemble.mjs`.
 
 ## ASO keyword clusters
 Spread these high-intent UK terms across the store metadata, release notes and screenshot
