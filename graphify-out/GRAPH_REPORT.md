@@ -1,7 +1,7 @@
 # Graph Report - solidmaps  (2026-12-19)
 
 ## Corpus Check
-- 117 files · ~102,585 words
+- 117 files · ~102,775 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 27 file(s) not represented in the graph (top: .log 10, (none) 5, .xml 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f5d8dc93`
+- Built from commit: `25506288`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -112,16 +112,16 @@
 10. `compilerOptions` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Refinements applied (this round)` --references--> `RoutePlanner()`  [INFERRED]
-  docs/ui-upgrade.md → components/RoutePlanner.tsx
 - `Recommended pricing` --references--> `resolveTier()`  [INFERRED]
   docs/monetisation.md → worker/src/index.ts
 - `Module map (current home → target package)` --references--> `handleParking()`  [INFERRED]
   docs/reuse-strategy.md → worker/src/index.ts
-- `In-app fixes (owner feedback, deployed 10 Dec 2026)` --references--> `isInstalledApp()`  [INFERRED]
-  play/RUNBOOK.md → app/page.tsx
+- `Refinements applied (this round)` --references--> `RoutePlanner()`  [INFERRED]
+  docs/ui-upgrade.md → components/RoutePlanner.tsx
 - `In-app fixes (owner feedback, deployed 10 Dec 2026)` --references--> `add3DBuildings()`  [INFERRED]
   play/RUNBOOK.md → components/SolidMap.tsx
+- `Screenshot captions (6-card conversion strip)` --references--> `drawRoute()`  [INFERRED]
+  play/LISTING.md → components/SolidMap.tsx
 
 ## Import Cycles
 - None detected.
@@ -427,16 +427,16 @@ Nodes (9): Wiring status — Stripe Checkout shipped 2026-12-08, isPlanId(), res
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `react` to `package.json`, `types.ts`, `SolidMap.tsx`, `package.json`, `page.tsx`, `ActiveNavigation.tsx`, `RoutePlanner.tsx`, `useLiveTwinPreview.ts`, `plans.ts`, `Onboarding.tsx`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `SolidMap()` (e.g. with `.easeTo()` and `.setLiveFleet()`) actually correct?**
   _`SolidMap()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `routing.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.09009009009009009 - nodes in this community are weakly interconnected._
-- **Why does `TwinLayer` connect `TwinLayer` to `AnimatedRiverWaterLayer`, `liveTwinSceneUpdater.ts`, `instanced.ts`, `SolidMap.tsx`, `TwinLayer.ts`, `animatedRiverWaterLayer.ts`, `dayNight.ts`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+- **Why does `LiveTwinVehicle` connect `liveTwinSceneUpdater.ts` to `index.ts`, `types.ts`, `SolidMap.tsx`, `motion.ts`, `TwinLayer.ts`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Should `index.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.05357142857142857 - nodes in this community are weakly interconnected._
+- **Why does `RoutePlanner()` connect `RoutePlanner.tsx` to `routing.ts`, `bridges.ts`, `2026-12-10 — benchmark synthesis + refinements applied`, `page.tsx`?**
+  _High betweenness centrality (0.020) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.1225296442687747 - nodes in this community are weakly interconnected._
-- **Should `compilerOptions` be split into smaller, more focused modules?**
-  _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._

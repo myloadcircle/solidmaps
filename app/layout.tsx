@@ -5,7 +5,7 @@ import { AuthProvider } from '@/lib/auth';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://solidmap.app'),
+  metadataBase: new URL('https://solidmaps.app'),
   alternates: { canonical: '/' },
   title: 'SolidMaps — Drive smarter. Park legally.',
   description:
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'SolidMaps — Drive smarter. Park legally.',
     description: 'Turn-by-turn navigation, voice guidance and live parking intelligence.',
-    url: 'https://solidmap.app',
+    url: 'https://solidmaps.app',
     siteName: 'SolidMaps',
     type: 'website',
   },

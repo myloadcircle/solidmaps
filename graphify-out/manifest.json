@@ -1,8 +1,8 @@
 {
   "app/layout.tsx": {
-    "mtime": 1792977248.2607625,
-    "seen": 1796743130.2358885,
-    "ast_hash": "78f8b4d2188c19ff71319d1c58673f71",
+    "mtime": 1797701979.188587,
+    "seen": 1797704236.9423108,
+    "ast_hash": "e4a21a69fe3ba4046a581c81a3917ae7",
     "semantic_hash": ""
   },
   "app/page.tsx": {
@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "components/SolidMap.tsx": {
-    "mtime": 1796857479.2586744,
-    "seen": 1797700535.4538257,
-    "ast_hash": "a1c2c71c71d3b9837927d594b6bb0102",
+    "mtime": 1797701958.957824,
+    "seen": 1797704236.942373,
+    "ast_hash": "c7d47815ccdddd4bdd38266815757b6d",
     "semantic_hash": ""
   },
   "components/UpsellModal.tsx": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "worker/src/index.ts": {
-    "mtime": 1796943128.6179,
-    "seen": 1797700535.4552503,
-    "ast_hash": "b0be8f32707d88d865ef660368a4f041",
+    "mtime": 1797701938.8919923,
+    "seen": 1797704236.9564068,
+    "ast_hash": "9e4beab1b4bf6be5ebec13b61301e7b1",
     "semantic_hash": ""
   },
   "worker/tsconfig.json": {
@@ -1662,15 +1662,15 @@
     "semantic_hash": ""
   },
   "DEPLOY.md": {
-    "mtime": 1797698554.2116003,
-    "seen": 1797700535.4552608,
-    "ast_hash": "4ee18264782c0b720aff1256421435b9",
+    "mtime": 1797702094.0295656,
+    "seen": 1797704236.9564145,
+    "ast_hash": "3f0682ec558c80a038bb071294d276b0",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797698559.9890735,
-    "seen": 1797700535.4552767,
-    "ast_hash": "a37388ea70b544e4329c54a40ec6ba26",
+    "mtime": 1797702116.0749414,
+    "seen": 1797704236.9564238,
+    "ast_hash": "1934fe5e65779bd0bf9f6fda8b409a96",
     "semantic_hash": ""
   },
   "package-lock.json": {

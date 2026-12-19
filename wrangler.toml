@@ -14,9 +14,14 @@ binding = "CACHE"
 id = "00d89c7ebeb64e118749e2522419370a"
 
 [vars]
-ALLOWED_ORIGIN = "https://solidmap.app"
+# Canonical production domain. The worker's CORS allowlist (worker/src/index.ts) still includes the
+# legacy solidmap.app / www.solidmap.app origins during the cutover — remove them there once the 301
+# redirect to solidmaps.app is verified.
+ALLOWED_ORIGIN = "https://solidmaps.app"
 # Canonical origin used for Stripe Checkout success/cancel return URLs.
-APP_ORIGIN = "https://solidmap.app"
+# NOTE: only deploy the worker once https://solidmaps.app serves 200 — until the Pages project is
+# attached to the domain it answers 522, and a post-checkout redirect there would strand customers.
+APP_ORIGIN = "https://solidmaps.app"
 PMTILES_URL = "https://build.protomaps.com/20260519.pmtiles"
 
 # --- Billing (Stripe) ---------------------------------------------------------

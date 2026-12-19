@@ -38,6 +38,11 @@ npm run build            # static export -> out/
 The site is a static export deployed to Cloudflare Pages, and the API is a
 Cloudflare Worker. A `git push` does **not** deploy anything.
 
+Production: **https://solidmaps.app** (Pages project `solidmaps-site`; the
+`solidmaps` project mirrors the same output). The legacy `https://solidmap.app`
+stays live and CORS-allowed during the cutover, then redirects to the canonical
+domain — see the cutover note in `DEPLOY.md` §4.
+
 See **[DEPLOY.md](./DEPLOY.md)** for the full runbook: D1 remote migrations,
-worker deploy, the dual Pages deploy (`solidmaps` + `solidmaps-site`), and the
-post-deploy live smoke checklist.
+worker deploy, the dual Pages deploy (`solidmaps` + `solidmaps-site`, both with
+`--branch=main`), and the post-deploy live smoke checklist.

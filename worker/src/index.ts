@@ -83,7 +83,7 @@ export interface Env {
   STRIPE_PRICE_FLEET?: string;
   STRIPE_PRICE_API_GROWTH?: string;
   STRIPE_PRICE_API_SCALE?: string;
-  /** Canonical app origin used as the post-checkout return target (e.g. https://solidmap.app). */
+  /** Canonical app origin used as the post-checkout return target (e.g. https://solidmaps.app). */
   APP_ORIGIN?: string;
   /** RevenueCat secret API key (sk_…) for TruckRoute Pro entitlement validation. Owner mints. */
   REVCAT_SECRET_KEY?: string;
@@ -98,9 +98,14 @@ export interface Env {
 const MODES: Mode[] = ['walk', 'transit', 'car', 'truck'];
 const VEHICLE_TYPES: VehicleType[] = ['car', 'van', 'hgv', 'motorcycle'];
 const FUEL_TYPES: FuelType[] = ['petrol', 'diesel', 'electric', 'hybrid', 'hydrogen', 'other'];
-const USER_AGENT = 'solidmaps-api/1.0 (https://solidmap.app)';
+const USER_AGENT = 'solidmaps-api/1.0 (https://solidmaps.app)';
 
 const ALLOWED_ORIGINS: string[] = [
+  // Canonical production domain.
+  'https://solidmaps.app',
+  'https://www.solidmaps.app',
+  // Legacy singular domain. Kept only while solidmap.app still serves the installed TWA and while
+  // the 301 cutover to solidmaps.app is being verified — REMOVE after redirect verification.
   'https://solidmap.app',
   'https://www.solidmap.app',
   'https://solidmap.xyz',
@@ -645,7 +650,7 @@ function entitlementPriceLabel(tier: SubscriptionTier): string {
 
 /** Resolve the post-checkout return origin, refusing anything off the allowlist (no open redirect). */
 function safeReturnOrigin(returnUrl: string | undefined, env: Env): string {
-  const fallback = (env.APP_ORIGIN ?? 'https://solidmap.app').replace(/\/+$/, '');
+  const fallback = (env.APP_ORIGIN ?? 'https://solidmaps.app').replace(/\/+$/, '');
   if (!returnUrl) return fallback;
   try {
     const origin = new URL(returnUrl).origin;
@@ -1721,7 +1726,7 @@ async function feedbackAllowed(env: Env, ip: string): Promise<boolean> {
 }
 
 /**
- * Driver suggestion box (satnav rollout). Accepts direct submissions (solidmap.app)
+ * Driver suggestion box (satnav rollout). Accepts direct submissions (solidmaps.app)
  * and service-key proxies (mytruckroute.app); writes to the shared D1 table.
  */
 async function handleFeedback(request: Request, env: Env): Promise<Response> {

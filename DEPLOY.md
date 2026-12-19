@@ -96,13 +96,18 @@ npx wrangler deploy
 ## 3. Static export + dual Pages deploy
 
 Build the static export, then publish it to **both** Pages projects — they host
-the same output, and `solidmaps-site` owns the `solidmap.app` DNS:
+the same output, and `solidmaps-site` owns the `solidmaps.app` DNS:
 
 ```powershell
 npm run build
-npx wrangler pages deploy out --project-name=solidmaps
-npx wrangler pages deploy out --project-name=solidmaps-site
+npx wrangler pages deploy out --project-name=solidmaps --branch=main
+npx wrangler pages deploy out --project-name=solidmaps-site --branch=main
 ```
+
+`--branch=main` is **required**. The git checkout is on `master`; without an
+explicit `--branch`, wrangler publishes to a `master` **preview** environment
+(`https://master.<project>.pages.dev`) while production keeps serving the last
+`main` build — the site then looks stale after a "successful" deploy.
 
 `npm run build` runs `prebuild` → `sync:assets` (route-wasm + MapLibre worker)
 and writes the static site to `out/`. Next.js is configured with
@@ -113,14 +118,22 @@ and writes the static site to `out/`. Next.js is configured with
 
 ## 4. Post-deploy live smoke checklist
 
-Run against production (`https://solidmap.app`, API at
+Run against production (`https://solidmaps.app`, API at
 `https://solidmaps-api.fbirele.workers.dev`).
+
+> **Domain cutover.** `https://solidmaps.app` is the canonical production domain,
+> served by the `solidmaps-site` Pages project. Until that project is attached to
+> the domain and answers `200`, the same checks also pass against the legacy
+> `https://solidmap.app`, which stays live (and CORS-allowed) during the cutover.
+> Do **not** deploy the worker before `https://solidmaps.app` serves `200`: the
+> Stripe `success_url`/`cancel_url` point there, and a `522` would strand a paying
+> customer after checkout.
 
 ### 4.1 Pages / API health — expect `200`
 
 ```powershell
 foreach ($p in '/', '/pricing', '/privacy', '/api/billing/plans') {
-  $r = Invoke-WebRequest "https://solidmap.app$p" -UseBasicParsing
+  $r = Invoke-WebRequest "https://solidmaps.app$p" -UseBasicParsing
   "{0} -> {1}" -f $p, $r.StatusCode
 }
 ```
@@ -128,7 +141,7 @@ foreach ($p in '/', '/pricing', '/privacy', '/api/billing/plans') {
 Confirm the landing page carries the pricing copy and the regional note:
 
 ```powershell
-(Invoke-WebRequest 'https://solidmap.app/' -UseBasicParsing).Content -match 'Ireland live'
+(Invoke-WebRequest 'https://solidmaps.app/' -UseBasicParsing).Content -match 'Ireland live'
 ```
 
 ### 4.2 Stripe Checkout — live mode, GBP amounts
@@ -145,7 +158,7 @@ target is a `cs_live_…` session.
 
 ```powershell
 $body = '{"planId":"solo_pro","billingCycle":"monthly"}'
-Invoke-RestMethod -Method Post 'https://solidmap.app/api/billing/checkout' -ContentType 'application/json' -Body $body |
+Invoke-RestMethod -Method Post 'https://solidmaps.app/api/billing/checkout' -ContentType 'application/json' -Body $body |
   Select-Object amountMinor, priceLabel, checkoutUrl
 ```
 
@@ -163,7 +176,7 @@ the session carries `success_url` (back to `/`) and `cancel_url` (`/pricing`).
 
 ```powershell
 # 401 — no key
-Invoke-WebRequest -Method Post 'https://solidmap.app/api/v1/hvg/route' `
+Invoke-WebRequest -Method Post 'https://solidmaps.app/api/v1/hvg/route' `
   -ContentType 'application/json' -Body '{"origin":[-0.1276,51.5072],"destination":[-2.5879,51.4545]}' `
   -UseBasicParsing
 ```
@@ -185,7 +198,7 @@ npx wrangler d1 migrations apply DB --remote
 npx wrangler deploy
 # 3. build + dual Pages deploy
 npm run build
-npx wrangler pages deploy out --project-name=solidmaps
-npx wrangler pages deploy out --project-name=solidmaps-site
+npx wrangler pages deploy out --project-name=solidmaps --branch=main
+npx wrangler pages deploy out --project-name=solidmaps-site --branch=main
 # 4. verify (section 4) and clean up any temporary test keys
 ```
