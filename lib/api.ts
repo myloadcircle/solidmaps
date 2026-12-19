@@ -6,9 +6,11 @@ import type {
   RiverGaugeReading,
   RouteRequest,
   RouteResponse,
+  SubscriptionTier,
   User,
   VehicleProfile,
 } from '@/shared/types';
+import type { BillingCycle, PlanId } from '@/shared/plans';
 
 const TOKEN_KEY = 'solidmaps_token';
 
@@ -47,8 +49,29 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export interface BillingEntitlement {
   isPro: boolean;
+  tier?: SubscriptionTier;
   token?: string;
   priceLabel: string;
+}
+
+/** Response from `POST /billing/checkout` — the hosted Stripe URL plus the resolved line item. */
+export interface CheckoutSession {
+  checkoutUrl: string;
+  planId: PlanId;
+  billingCycle: BillingCycle;
+  quantity: number;
+  amountMinor: number;
+  priceLabel: string;
+}
+
+/** A scoped `solidmaps-api` key and its current metering window (developer track). */
+export interface ApiKeySummary {
+  key: string;
+  key_prefix: string;
+  tier: string;
+  quota: number;
+  used: number;
+  period_start: number;
 }
 
 export const api = {
@@ -58,12 +81,19 @@ export const api = {
       body: JSON.stringify({ email }),
     }),
   getUser: () => request<User>('/auth/me'),
-  /** Start a Stripe Checkout subscription session; returns the hosted checkout URL. */
-  createCheckout: (returnUrl?: string) =>
-    request<{ checkoutUrl: string }>('/billing/create-checkout', {
+  /** Start a Stripe Checkout session for a catalogue plan; returns the hosted checkout URL. */
+  createCheckout: (payload: {
+    planId: PlanId;
+    billingCycle?: BillingCycle;
+    quantity?: number;
+    returnUrl?: string;
+  }) =>
+    request<CheckoutSession>('/billing/checkout', {
       method: 'POST',
-      body: JSON.stringify(returnUrl ? { returnUrl } : {}),
+      body: JSON.stringify(payload),
     }),
+  /** The caller's live scoped API keys and their quota state (developer track). */
+  apiKeys: () => request<{ keys: ApiKeySummary[]; quotaPeriodSeconds: number }>('/billing/api-keys'),
   /** Resolve Pro entitlement: exchange a `cs_…` session, validate a stored token, or probe anonymously. */
   billingEntitlement: (payload: { sessionId?: string; token?: string }) =>
     request<BillingEntitlement>('/billing/entitlement', {

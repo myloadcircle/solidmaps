@@ -101,6 +101,11 @@ export interface MapView {
     duration?: number;
   }): void;
   getBearing(): number;
+  /**
+   * Draws (or, with `null`, clears) the driver's own position — the "you are here" arrow that
+   * satnav guidance follows. Both engines implement it, so driver mode works on either tier.
+   */
+  setDriverLocation(pos: { lat: number; lon: number; heading?: number | null } | null): void;
 }
 
 interface SolidMapProps {
@@ -157,7 +162,7 @@ function baseStyle(): string | maplibregl.StyleSpecification {
             'fill-extrusion-color': '#4b5563',
             'fill-extrusion-height': ['get', 'height'],
             'fill-extrusion-base': 0,
-            'fill-extrusion-opacity': 0.9,
+            'fill-extrusion-opacity': 1,
           },
         },
       ],
@@ -213,7 +218,28 @@ function setupRouteLayers(map: maplibregl.Map): void {
 function add3DBuildings(map: maplibregl.Map): void {
   const style = map.getStyle();
   const layers = (style.layers ?? []) as maplibregl.LayerSpecification[];
-  if (layers.length === 0 || layers.some((l) => l.id === 'buildings-3d')) return;
+  if (layers.length === 0) return;
+
+  // Many vector styles — OpenFreeMap Liberty among them — already extrude buildings. Adding a
+  // second fill-extrusion over the same footprints would draw every building twice: a
+  // translucent pass stacked on another, and that overdraw is what makes the pitched 3D view
+  // crawl on a phone. Reuse whatever extrusion the style ships rather than stacking our own.
+  const existing = layers.find((l) => l.type === 'fill-extrusion');
+  if (existing) {
+    try {
+      // Collapse the authored translucency to a single opaque pass — cheaper to fill and it
+      // matches the SolidMaps facade tint.
+      map.setPaintProperty(existing.id, 'fill-extrusion-opacity', 1);
+      const sourceLayer = (existing as { 'source-layer'?: string })['source-layer'];
+      if (sourceLayer === 'building') {
+        map.setPaintProperty(existing.id, 'fill-extrusion-color', '#9ca3af');
+      }
+    } catch {
+      // Style does not expose these paint properties on the layer — leave it as authored.
+    }
+    return;
+  }
+
   const sources = style.sources as Record<string, maplibregl.SourceSpecification> | undefined;
   const vectorEntry = Object.entries(sources ?? {}).find(([, s]) => s?.type === 'vector');
   if (!vectorEntry) return;
@@ -229,7 +255,7 @@ function add3DBuildings(map: maplibregl.Map): void {
       'fill-extrusion-color': '#9ca3af',
       'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
       'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-      'fill-extrusion-opacity': 0.85,
+      'fill-extrusion-opacity': 1,
     },
   };
   try {
@@ -245,6 +271,9 @@ function add3DBuildings(map: maplibregl.Map): void {
 const BUILDING_FACADES: Record<string, { day: string; night: string }> = {
   buildings: { day: '#4b5563', night: '#1e293b' },
   'buildings-3d': { day: '#9ca3af', night: '#334155' },
+  // OpenFreeMap Liberty ships its own extrusion under this id; add3DBuildings reuses it
+  // rather than stacking a duplicate, so it needs the same day/night tinting.
+  'building-3d': { day: '#9ca3af', night: '#334155' },
 };
 
 /** Recolour the extruded-building layers for the current day/night signal. */
@@ -497,7 +526,7 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       setErrorState(`Map failed to render: ${detail}. Tap Retry — routing still works below.`);
     });
     mapInstanceRef.current = map;
-    onMapReady?.(map);
+    onMapReady?.(mapViewGL(map));
     if (process.env.NODE_ENV !== 'production') {
       (window as unknown as { __solidmapsMap?: maplibregl.Map }).__solidmapsMap = map;
     }
@@ -543,7 +572,9 @@ export const SolidMap: React.FC<SolidMapProps> = ({
       return;
     }
     const map = mapInstanceRef.current;
-    if (map && map.loaded()) drawRoute(map, route);
+    // Never gate on map.loaded(): a route planned while tiles are still settling must still
+    // draw. drawRoute no-ops until the style has the source, and style.load/load redraw it.
+    if (map) drawRoute(map, route);
   }, [route]);
 
   useEffect(() => {
@@ -713,6 +744,42 @@ export const SolidMap: React.FC<SolidMapProps> = ({
   );
 };
 
+const ROUTE_PIN_MARKERS = new WeakMap<maplibregl.Map, maplibregl.Marker[]>();
+
+/** A pronounced A/B teardrop pin marking the route's origin and destination. */
+function routePinElement(kind: 'origin' | 'destination'): HTMLDivElement {
+  const el = document.createElement('div');
+  const colour = kind === 'origin' ? '#16a34a' : '#dc2626';
+  const label = kind === 'origin' ? 'A' : 'B';
+  el.style.cssText = 'width:34px;height:44px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))';
+  el.innerHTML =
+    '<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true" style="display:block">' +
+    `<path d="M17 1.5C9 1.5 2.5 8 2.5 16c0 10.2 14.5 26 14.5 26s14.5-15.8 14.5-26C31.5 8 25 1.5 17 1.5z" fill="${colour}" stroke="#ffffff" stroke-width="2.5"/>` +
+    '<circle cx="17" cy="16" r="7.5" fill="#ffffff"/>' +
+    `<text x="17" y="20.5" text-anchor="middle" font-size="11" font-weight="700" fill="${colour}" font-family="system-ui,-apple-system,sans-serif">${label}</text>` +
+    '</svg>';
+  return el;
+}
+
+/** Draw (replacing any previous) the A/B endpoint pins on the MapLibre tier. */
+function drawRoutePins(map: maplibregl.Map, coordinates: number[][]): void {
+  ROUTE_PIN_MARKERS.get(map)?.forEach((m) => m.remove());
+  if (coordinates.length === 0) {
+    ROUTE_PIN_MARKERS.delete(map);
+    return;
+  }
+  const [startLon, startLat] = coordinates[0];
+  const [endLon, endLat] = coordinates[coordinates.length - 1];
+  ROUTE_PIN_MARKERS.set(map, [
+    new maplibregl.Marker({ element: routePinElement('origin'), anchor: 'bottom' })
+      .setLngLat([startLon, startLat])
+      .addTo(map),
+    new maplibregl.Marker({ element: routePinElement('destination'), anchor: 'bottom' })
+      .setLngLat([endLon, endLat])
+      .addTo(map),
+  ]);
+}
+
 function drawRoute(map: maplibregl.Map, route: RouteResponse | null): void {
   const source = map.getSource('route') as maplibregl.GeoJSONSource | undefined;
   if (!source) return;
@@ -735,6 +802,7 @@ function drawRoute(map: maplibregl.Map, route: RouteResponse | null): void {
     );
   }
   source.setData({ type: 'FeatureCollection', features } as GeoJSON);
+  drawRoutePins(map, coordinates);
 }
 
 function drawParking(map: maplibregl.Map, zones: ParkingZone[], markers: maplibregl.Marker[]): void {
@@ -795,14 +863,73 @@ function syncLiveVehiclesGL(
   }
 }
 
+/** The "you are here" arrow drawn at the driver's GPS fix during navigation. Points up the
+ *  screen; on the GL tier it is rotated to the travel heading relative to the map bearing. */
+function driverElement(): HTMLDivElement {
+  const el = document.createElement('div');
+  el.style.cssText = 'width:26px;height:26px;will-change:transform';
+  el.innerHTML =
+    '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="display:block">' +
+    '<circle cx="12" cy="12" r="10" fill="#0ea5e9" stroke="#ffffff" stroke-width="2"/>' +
+    '<path d="M12 4.6 L16.7 15.4 L12 12.9 L7.3 15.4 Z" fill="#ffffff"/></svg>';
+  return el;
+}
+
+/** Adapts MapLibre's Map to the MapView contract, including the driver "you are here" arrow. */
+function mapViewGL(map: maplibregl.Map): MapView {
+  let driver: maplibregl.Marker | null = null;
+  return {
+    easeTo: (options) => map.easeTo(options),
+    getBearing: () => map.getBearing(),
+    setDriverLocation: (pos) => {
+      if (!pos) {
+        driver?.remove();
+        driver = null;
+        return;
+      }
+      if (!driver) {
+        driver = new maplibregl.Marker({ element: driverElement(), rotationAlignment: 'viewport' })
+          .setLngLat([pos.lon, pos.lat])
+          .addTo(map);
+      } else {
+        driver.setLngLat([pos.lon, pos.lat]);
+      }
+      // Point the arrow along the road: heading minus the current map bearing, so it stays
+      // right whether the map is heading-up or free-rotated.
+      driver.setRotation((pos.heading ?? 0) - map.getBearing());
+    },
+  };
+}
+
 /** Adapts Leaflet's camera to the MapView contract ActiveNavigation drives. Leaflet has no
  *  bearing or pitch, so those are accepted and ignored rather than throwing mid-navigation. */
 function leafletView(map: L.Map): MapView {
+  let driver: L.Marker | null = null;
   return {
     easeTo: ({ center, zoom, duration }) => {
       map.flyTo([center[1], center[0]], zoom, { duration: (duration ?? 800) / 1000 });
     },
     getBearing: () => 0,
+    setDriverLocation: (pos) => {
+      if (!pos) {
+        if (driver) {
+          map.removeLayer(driver);
+          driver = null;
+        }
+        return;
+      }
+      const latlng: [number, number] = [pos.lat, pos.lon];
+      if (!driver) {
+        driver = L.marker(latlng, {
+          icon: L.divIcon({ html: driverElement(), className: '', iconSize: [26, 26], iconAnchor: [13, 13] }),
+          interactive: false,
+        }).addTo(map);
+      } else {
+        driver.setLatLng(latlng);
+      }
+      const arrow = driver.getElement()?.firstElementChild as HTMLElement | null;
+      if (arrow) arrow.style.transform = `rotate(${pos.heading ?? 0}deg)`;
+    },
   };
 }
 
@@ -815,9 +942,13 @@ function drawRouteLeaflet(map: L.Map, route: RouteResponse | null): void {
   if (coordinates.length === 0) return;
   // GeoJSON is [lon, lat]; Leaflet wants [lat, lng].
   const latlngs = coordinates.map((c) => [c[1], c[0]] as [number, number]);
+  const pinIcon = (kind: 'origin' | 'destination') =>
+    L.divIcon({ html: routePinElement(kind), className: '', iconSize: [34, 44], iconAnchor: [17, 44] });
   const group = L.layerGroup([
     L.polyline(latlngs, { color: '#0c4a6e', weight: 9, opacity: 0.6, lineJoin: 'round', lineCap: 'round' }),
     L.polyline(latlngs, { color: '#38bdf8', weight: 5, lineJoin: 'round', lineCap: 'round' }),
+    L.marker(latlngs[0], { icon: pinIcon('origin'), interactive: false }),
+    L.marker(latlngs[latlngs.length - 1], { icon: pinIcon('destination'), interactive: false }),
   ]).addTo(map);
   leafletRouteLayers.set(map, group);
   map.fitBounds(L.latLngBounds(latlngs), { padding: [80, 80], maxZoom: 15 });

@@ -25,6 +25,29 @@ import {
   valhallaTruckOptions,
   type ValhallaResponse,
 } from '../../shared/routing';
+import {
+  DEVELOPER_PLAN_IDS,
+  DRIVER_PLAN_IDS,
+  FLEET_MAX_VEHICLES,
+  FLEET_MIN_VEHICLES,
+  PLANS,
+  PRICING_COVERAGE_NOTE,
+  PRICING_HEADLINE,
+  PRICING_SUBHEAD,
+  X402,
+  clampVehicleQuantity,
+  formatGBPFromMinor,
+  isApiTier,
+  isPaidTier,
+  isPlanId,
+  normalizeTier,
+  planQuoteMinor,
+  resolveCheckoutPlan,
+  tierLabel,
+  type BillingCycle,
+  type PlanDefinition,
+  type PlanId,
+} from '../../shared/plans';
 
 export interface Env {
   DB: D1Database;
@@ -49,12 +72,27 @@ export interface Env {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Stripe secret API key (sk_…) for creating Checkout sessions and verifying them. */
   STRIPE_SECRET_KEY?: string;
-  /** Stripe Price ID (price_…) for the SolidMaps Pro subscription. */
-  STRIPE_PRICE_ID?: string;
+  /**
+   * Optional per-plan Stripe Price IDs (price_…). When a plan's id is unset the
+   * checkout falls back to inline `price_data` built from `shared/plans.ts`, so
+   * pricing works before any Stripe dashboard setup. (`STRIPE_PRICE_ID` from the
+   * original single-plan flow is superseded by these.)
+   */
+  STRIPE_PRICE_SOLO_PRO?: string;
+  STRIPE_PRICE_SOLO_LIFETIME?: string;
+  STRIPE_PRICE_FLEET?: string;
+  STRIPE_PRICE_API_GROWTH?: string;
+  STRIPE_PRICE_API_SCALE?: string;
   /** Canonical app origin used as the post-checkout return target (e.g. https://solidmap.app). */
   APP_ORIGIN?: string;
   /** RevenueCat secret API key (sk_…) for TruckRoute Pro entitlement validation. Owner mints. */
   REVCAT_SECRET_KEY?: string;
+  /**
+   * Shared secret the Loadcircle Agent Gate (gate.loadcircle.co.uk) presents as
+   * `X-Internal-Secret` when calling the internal HGV routing tooling. Set on both
+   * workers; when unset the /api/internal/* routes reject every caller.
+   */
+  SOLIDMAPS_INTERNAL_KEY?: string;
 }
 
 const MODES: Mode[] = ['walk', 'transit', 'car', 'truck'];
@@ -119,6 +157,42 @@ function fail(message: string, status: number, _env?: Env): Response {
   return json({ error: message }, status);
 }
 
+/** Supported routing envelope: Great Britain + the island of Ireland. */
+const GB_IE_BOUNDS = { latMin: 49.8, latMax: 61.0, lonMin: -10.8, lonMax: 2.0 } as const;
+const SUPPORTED_REGIONS = ['GB', 'IE'] as const;
+
+function inGbIeBounds(p: LatLon): boolean {
+  return (
+    p.lat >= GB_IE_BOUNDS.latMin &&
+    p.lat <= GB_IE_BOUNDS.latMax &&
+    p.lon >= GB_IE_BOUNDS.lonMin &&
+    p.lon <= GB_IE_BOUNDS.lonMax
+  );
+}
+
+/**
+ * Reject coordinates outside Great Britain & Ireland BEFORE any Valhalla call.
+ * The Valhalla box carries GB/IE tiles only, so out-of-region points would burn
+ * engine CPU/memory (and a caller's quota) for nothing.
+ */
+function regionGuardPayload(points: Array<LatLon | undefined | null>): Record<string, unknown> | null {
+  const outside = points.filter(
+    (p): p is LatLon => !!p && isFinite(p.lat) && isFinite(p.lon) && !inGbIeBounds(p),
+  );
+  if (outside.length === 0) return null;
+  return {
+    code: 'REGION_NOT_SUPPORTED',
+    error: 'One or more coordinates are outside the supported Great Britain & Ireland routing region.',
+    supported_regions: [...SUPPORTED_REGIONS],
+    unsupported_locations: outside.map((p) => ({ lat: p.lat, lon: p.lon })),
+  };
+}
+
+function regionNotSupported(points: Array<LatLon | undefined | null>): Response | null {
+  const payload = regionGuardPayload(points);
+  return payload ? json(payload, 400) : null;
+}
+
 function b64url(input: ArrayBuffer | Uint8Array): string {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   let bin = '';
@@ -162,11 +236,16 @@ interface UserRow {
   subscription_tier: string;
 }
 
-/** Pro expiry is honoured softly: an expired member reads as free without downgrading the row, so renewals re-flip it. */
-function resolveTier(row: { subscription_tier: string; pro_until: number | null }): 'free' | 'pro' {
-  if (row.subscription_tier !== 'pro') return 'free';
+/**
+ * Resolve the effective entitlement tier. Expiry is honoured softly: an expired
+ * member reads as free without downgrading the row, so renewals re-flip it.
+ * `solo_lifetime` is a one-off purchase and never expires.
+ */
+function resolveTier(row: { subscription_tier: string; pro_until: number | null }): SubscriptionTier {
+  const tier = normalizeTier(row.subscription_tier);
+  if (tier === 'free' || tier === 'solo_lifetime') return tier;
   if (row.pro_until != null && row.pro_until > 0 && row.pro_until * 1000 < Date.now()) return 'free';
-  return 'pro';
+  return tier;
 }
 
 async function authUser(request: Request, env: Env): Promise<(UserRow & { pro_until: number | null }) | null> {
@@ -204,6 +283,90 @@ async function serviceKeyAuth(request: Request, env: Env): Promise<ServiceKey | 
   }
 }
 
+/**
+ * Scoped API keys (D1 `api_keys`), minted by Stripe checkout fulfilment for the
+ * `api_growth` / `api_scale` tiers. Metered per calendar-ish month against the
+ * plan's quota; over-quota callers fall through to the x402 micropayment path.
+ */
+interface ApiKeyRow {
+  id: string;
+  user_id: string;
+  key: string;
+  key_prefix: string;
+  tier: string;
+  quota: number;
+  used: number;
+  period_start: number;
+  revoked_at: number | null;
+}
+
+/** One month, in seconds — the quota accounting window. */
+const API_QUOTA_PERIOD_SECONDS = 30 * 24 * 60 * 60;
+
+async function apiKeyAuth(request: Request, env: Env): Promise<ApiKeyRow | null> {
+  const key = request.headers.get('X-API-Key');
+  if (!key || !key.startsWith('smk_')) return null;
+  const row = await env.DB.prepare(
+    `SELECT id, user_id, key, key_prefix, tier, quota, used, period_start, revoked_at
+       FROM api_keys WHERE key = ?`,
+  )
+    .bind(key)
+    .first<ApiKeyRow>();
+  if (!row || row.revoked_at) return null;
+  return row;
+}
+
+/** Roll the monthly window forward when it has lapsed; returns the fresh counter. */
+async function refreshApiQuotaWindow(row: ApiKeyRow, env: Env): Promise<ApiKeyRow> {
+  const now = Math.floor(Date.now() / 1000);
+  if (now - row.period_start < API_QUOTA_PERIOD_SECONDS) return row;
+  await env.DB.prepare('UPDATE api_keys SET used = 0, period_start = ? WHERE id = ?').bind(now, row.id).run();
+  return { ...row, used: 0, period_start: now };
+}
+
+/** Provision (or refresh) a scoped key for an API tier. Returns the plaintext key only when newly minted. */
+async function provisionApiKey(userId: string, tier: SubscriptionTier, env: Env): Promise<string | null> {
+  if (!isApiTier(tier)) return null;
+  const quota = PLANS[tier].quota ?? 0;
+  const existing = await env.DB.prepare(
+    'SELECT id FROM api_keys WHERE user_id = ? AND tier = ? AND revoked_at IS NULL',
+  )
+    .bind(userId, tier)
+    .first<{ id: string }>();
+  if (existing) {
+    // Idempotent fulfilment: keep the key, just re-assert the quota.
+    await env.DB.prepare('UPDATE api_keys SET quota = ? WHERE id = ?').bind(quota, existing.id).run();
+    return null;
+  }
+  const raw = 'smk_live_' + crypto.randomUUID().replace(/-/g, '');
+  await env.DB.prepare(
+    'INSERT INTO api_keys (id, user_id, key, key_prefix, tier, quota) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+    .bind(crypto.randomUUID(), userId, raw, raw.slice(0, 17), tier, quota)
+    .run();
+  return raw;
+}
+
+/** Revoke every live key for a user (subscription lapse, account deletion). */
+async function revokeApiKeys(userId: string, env: Env): Promise<void> {
+  await env.DB.prepare('UPDATE api_keys SET revoked_at = unixepoch() WHERE user_id = ? AND revoked_at IS NULL')
+    .bind(userId)
+    .run();
+}
+
+/**
+ * Internal (estate) auth for the Loadcircle Agent Gate. The gate calls these
+ * routes through a Cloudflare service binding *and* presents the shared
+ * `SOLIDMAPS_INTERNAL_KEY` as `X-Internal-Secret`; both are required so a
+ * leaked binding alone cannot reach the truck engine.
+ */
+function internalServiceAuth(request: Request, env: Env): boolean {
+  const provided = request.headers.get('X-Internal-Secret');
+  const expected = env.SOLIDMAPS_INTERNAL_KEY;
+  if (!provided || !expected) return false;
+  return timingSafeEqual(provided, expected);
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function handleIssue(request: Request, env: Env): Promise<Response> {
@@ -228,7 +391,7 @@ async function handleIssue(request: Request, env: Env): Promise<Response> {
   const user: User = {
     id: userId,
     email,
-    subscription_tier: existing?.subscription_tier === 'pro' ? 'pro' : 'free',
+    subscription_tier: normalizeTier(existing?.subscription_tier),
   };
   return json({ token, user }, 200, env);
 }
@@ -239,7 +402,7 @@ async function handleMe(request: Request, env: Env): Promise<Response> {
   const payload: User = {
     id: user.id,
     email: user.email,
-    subscription_tier: user.subscription_tier === 'pro' ? 'pro' : 'free',
+    subscription_tier: resolveTier(user),
   };
   return json(payload, 200, env);
 }
@@ -294,6 +457,29 @@ interface StripeEvent {
   data?: { object?: Record<string, unknown> };
 }
 
+/** Read the plan the checkout/subscription was bought for from Stripe metadata. */
+function planFromMetadata(meta: Record<string, unknown>): {
+  planId: PlanId;
+  billingCycle: BillingCycle;
+  quantity: number;
+} {
+  const rawPlan = typeof meta.plan_id === 'string' ? meta.plan_id : '';
+  const planId: PlanId = isPlanId(rawPlan) ? rawPlan : 'solo_pro';
+  const billingCycle: BillingCycle = meta.billing_cycle === 'lifetime' ? 'lifetime' : 'monthly';
+  const plan = resolveCheckoutPlan(planId, billingCycle);
+  const rawQty = Number.parseInt(String(meta.quantity ?? ''), 10);
+  const quantity = plan.perVehicle && Number.isFinite(rawQty) ? clampVehicleQuantity(rawQty) : 1;
+  return { planId: plan.id, billingCycle, quantity };
+}
+
+/** Look up the owning user for a Stripe customer id. */
+async function userIdByStripeCustomer(customerId: string, env: Env): Promise<string | null> {
+  const row = await env.DB.prepare('SELECT id FROM users WHERE stripe_customer_id = ?')
+    .bind(customerId)
+    .first<{ id: string }>();
+  return row?.id ?? null;
+}
+
 async function onCheckoutCompleted(session: Record<string, unknown>, env: Env): Promise<void> {
   const clientRef = typeof session.client_reference_id === 'string' ? session.client_reference_id : null;
   const customerId = typeof session.customer === 'string' ? session.customer : null;
@@ -323,21 +509,35 @@ async function onCheckoutCompleted(session: Record<string, unknown>, env: Env): 
     console.warn('stripe checkout completed with no matching user', { clientRef, email });
     return;
   }
+  const fulfilment = planFromMetadata((session.metadata ?? {}) as Record<string, unknown>);
+  const tier = normalizeTier(fulfilment.planId);
   await env.DB.prepare(
     `UPDATE users
-        SET subscription_tier = 'pro',
+        SET subscription_tier = ?,
+            billing_cycle = ?,
+            vehicle_quantity = ?,
             stripe_customer_id = COALESCE(?, stripe_customer_id),
             stripe_subscription_id = COALESCE(?, stripe_subscription_id),
             pro_since = COALESCE(pro_since, unixepoch())
       WHERE id = ?`,
   )
-    .bind(customerId, subscriptionId, userId)
+    .bind(tier, fulfilment.billingCycle, fulfilment.quantity, customerId, subscriptionId, userId)
     .run();
+  if (isApiTier(tier)) {
+    // Changing API tier retires the previous key before the new one is issued.
+    await env.DB.prepare(
+      'UPDATE api_keys SET revoked_at = unixepoch() WHERE user_id = ? AND tier != ? AND revoked_at IS NULL',
+    )
+      .bind(userId, tier)
+      .run();
+    await provisionApiKey(userId, tier, env);
+  }
 }
 
 async function onSubscriptionEnded(obj: Record<string, unknown>, env: Env): Promise<void> {
   const customerId = typeof obj.customer === 'string' ? obj.customer : null;
   if (!customerId) return;
+  const userId = await userIdByStripeCustomer(customerId, env);
   await env.DB.prepare(
     `UPDATE users
         SET subscription_tier = 'free',
@@ -346,6 +546,7 @@ async function onSubscriptionEnded(obj: Record<string, unknown>, env: Env): Prom
   )
     .bind(customerId)
     .run();
+  if (userId) await revokeApiKeys(userId, env);
 }
 
 /** Mirror a live subscription's status/period end onto the owning user row. */
@@ -353,10 +554,21 @@ async function onSubscriptionUpdated(obj: Record<string, unknown>, env: Env): Pr
   const customerId = typeof obj.customer === 'string' ? obj.customer : null;
   if (!customerId) return;
   const status = typeof obj.status === 'string' ? obj.status : '';
-  // Grace period: past_due keeps Pro access until Stripe lapses the period.
+  // Grace period: past_due keeps access until Stripe lapses the period.
   const active = status === 'active' || status === 'trialing' || status === 'past_due';
   const periodEnd = typeof obj.current_period_end === 'number' ? obj.current_period_end : null;
   const subscriptionId = typeof obj.id === 'string' ? obj.id : null;
+  // `subscription_data.metadata` is copied onto the subscription at checkout, so the
+  // plan survives renewals; fall back to the row's existing tier when absent.
+  const meta = (obj.metadata ?? {}) as Record<string, unknown>;
+  const priorTier = await env.DB.prepare('SELECT subscription_tier FROM users WHERE stripe_customer_id = ?')
+    .bind(customerId)
+    .first<{ subscription_tier: string }>();
+  const tier: SubscriptionTier = active
+    ? typeof meta.plan_id === 'string' && isPlanId(meta.plan_id)
+      ? normalizeTier(meta.plan_id)
+      : normalizeTier(priorTier?.subscription_tier ?? 'solo_pro')
+    : 'free';
   await env.DB.prepare(
     `UPDATE users
         SET subscription_tier = ?,
@@ -364,8 +576,12 @@ async function onSubscriptionUpdated(obj: Record<string, unknown>, env: Env): Pr
             stripe_subscription_id = COALESCE(?, stripe_subscription_id)
       WHERE stripe_customer_id = ?`,
   )
-    .bind(active ? 'pro' : 'free', periodEnd, subscriptionId, customerId)
+    .bind(tier, periodEnd, subscriptionId, customerId)
     .run();
+  const userId = await userIdByStripeCustomer(customerId, env);
+  if (!userId) return;
+  if (active && isApiTier(tier)) await provisionApiKey(userId, tier, env);
+  else if (!active) await revokeApiKeys(userId, env);
 }
 
 /** Stripe webhook: flip Pro membership on checkout, revoke on lapse. Idempotent by event id. */
@@ -410,8 +626,22 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
   return json({ received: true }, 200, env);
 }
 
-/** Display label for the Pro plan (see docs/monetisation.md). */
-const PRO_PRICE_LABEL = '£4.99/month';
+/** Human-readable price for a plan, e.g. "£9.99/month", "£59.99 one-off", "£19.99/vehicle/month". */
+function planPriceLabel(plan: PlanDefinition): string {
+  const amount = formatGBPFromMinor(plan.amountMinor);
+  if (plan.mode === 'one_time') return `${amount} one-off`;
+  if (plan.perVehicle) return `${amount}/vehicle/month`;
+  if (plan.mode === 'subscription') return `${amount}/month`;
+  return amount;
+}
+
+/**
+ * Price label carried by `/billing/entitlement`: the caller's own plan price, or the
+ * headline upgrade price (Solo Driver Pro) when they are on the free tier.
+ */
+function entitlementPriceLabel(tier: SubscriptionTier): string {
+  return planPriceLabel(tier === 'free' ? PLANS.solo_pro : PLANS[tier]);
+}
 
 /** Resolve the post-checkout return origin, refusing anything off the allowlist (no open redirect). */
 function safeReturnOrigin(returnUrl: string | undefined, env: Env): string {
@@ -447,22 +677,82 @@ async function findOrCreateUser(email: string, env: Env): Promise<string | null>
   }
 }
 
-/** Start a Stripe Checkout subscription session for SolidMaps Pro and hand back its hosted URL. */
+/** Map a catalogue plan to its configured Stripe Price ID, when the owner has created one. */
+function stripePriceIdFor(planId: PlanId, env: Env): string | undefined {
+  switch (planId) {
+    case 'solo_pro':
+      return env.STRIPE_PRICE_SOLO_PRO;
+    case 'solo_lifetime':
+      return env.STRIPE_PRICE_SOLO_LIFETIME;
+    case 'fleet':
+      return env.STRIPE_PRICE_FLEET;
+    case 'api_growth':
+      return env.STRIPE_PRICE_API_GROWTH;
+    case 'api_scale':
+      return env.STRIPE_PRICE_API_SCALE;
+    default:
+      return undefined;
+  }
+}
+
+interface CheckoutBody {
+  planId?: string;
+  billingCycle?: string;
+  quantity?: number;
+  returnUrl?: string;
+  email?: string;
+}
+
+/**
+ * Start a Stripe Checkout session for any catalogue plan and hand back its hosted URL.
+ * Accepts `{ planId, billingCycle, quantity? }`. Prefers the plan's configured Stripe
+ * Price ID and falls back to inline `price_data` built from shared/plans.ts, so the full
+ * dual-track catalogue works before any Stripe dashboard setup.
+ */
 async function handleCreateCheckout(request: Request, env: Env): Promise<Response> {
   if (!env.STRIPE_SECRET_KEY) return fail('Billing is not configured', 503, env);
-  if (!env.STRIPE_PRICE_ID) return fail('Billing price is not configured', 503, env);
   const user = await authUser(request, env);
-  const body = (await request.json().catch(() => null)) as { returnUrl?: string; email?: string } | null;
+  const body = (await request.json().catch(() => null)) as CheckoutBody | null;
+
+  const rawPlan = typeof body?.planId === 'string' ? body.planId : '';
+  if (!isPlanId(rawPlan)) return fail('A valid planId is required', 400, env);
+  const billingCycle: BillingCycle = body?.billingCycle === 'lifetime' ? 'lifetime' : 'monthly';
+  const plan = resolveCheckoutPlan(rawPlan, billingCycle);
+  if (plan.mode === null) return fail('The free plan does not require checkout', 400, env);
+
+  const quantity = plan.perVehicle ? clampVehicleQuantity(Number(body?.quantity)) : 1;
   const origin = safeReturnOrigin(body?.returnUrl, env);
   const email = user?.email ?? (typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '');
+  const priceId = stripePriceIdFor(plan.id, env);
 
   const form = new URLSearchParams();
-  form.set('mode', 'subscription');
-  form.set('line_items[0][price]', env.STRIPE_PRICE_ID);
-  form.set('line_items[0][quantity]', '1');
+  form.set('mode', plan.mode === 'one_time' ? 'payment' : 'subscription');
+  if (priceId) {
+    form.set('line_items[0][price]', priceId);
+  } else {
+    form.set('line_items[0][price_data][currency]', 'gbp');
+    form.set('line_items[0][price_data][unit_amount]', String(plan.amountMinor));
+    form.set(
+      'line_items[0][price_data][product_data][name]',
+      plan.perVehicle ? `${plan.name} (${quantity} vehicles)` : plan.name,
+    );
+    if (plan.mode === 'subscription') {
+      form.set('line_items[0][price_data][recurring][interval]', 'month');
+    }
+  }
+  form.set('line_items[0][quantity]', String(quantity));
   form.set('allow_promotion_codes', 'true');
   form.set('success_url', `${origin}/?checkout_session_id={CHECKOUT_SESSION_ID}`);
-  form.set('cancel_url', `${origin}/`);
+  form.set('cancel_url', `${origin}/pricing`);
+  // Fulfilment reads the plan back off the session/subscription metadata in the webhook.
+  form.set('metadata[plan_id]', plan.id);
+  form.set('metadata[billing_cycle]', billingCycle);
+  form.set('metadata[quantity]', String(quantity));
+  if (plan.mode === 'subscription') {
+    form.set('subscription_data[metadata][plan_id]', plan.id);
+    form.set('subscription_data[metadata][billing_cycle]', billingCycle);
+    form.set('subscription_data[metadata][quantity]', String(quantity));
+  }
   if (user) form.set('client_reference_id', user.id);
   if (email && EMAIL_RE.test(email)) form.set('customer_email', email);
 
@@ -480,7 +770,63 @@ async function handleCreateCheckout(request: Request, env: Env): Promise<Respons
   }
   const session = (await res.json()) as { url?: string };
   if (!session.url) return fail('Stripe did not return a checkout URL', 502, env);
-  return json({ checkoutUrl: session.url }, 200, env);
+  return json(
+    {
+      checkoutUrl: session.url,
+      planId: plan.id,
+      billingCycle,
+      quantity,
+      amountMinor: planQuoteMinor(plan, quantity),
+      priceLabel: planPriceLabel(plan),
+    },
+    200,
+    env,
+  );
+}
+
+interface ApiKeyRowPublic {
+  key: string;
+  key_prefix: string;
+  tier: string;
+  quota: number;
+  used: number;
+  period_start: number;
+}
+
+/** List the caller's live scoped API keys with their current quota state. */
+async function handleListApiKeys(request: Request, env: Env): Promise<Response> {
+  const user = await authUser(request, env);
+  if (!user) return fail('Authentication required', 401, env);
+  const { results } = await env.DB.prepare(
+    `SELECT key, key_prefix, tier, quota, used, period_start
+       FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC`,
+  )
+    .bind(user.id)
+    .all<ApiKeyRowPublic>();
+  return json({ keys: results ?? [], quotaPeriodSeconds: API_QUOTA_PERIOD_SECONDS }, 200, env);
+}
+
+/**
+ * Public pricing catalogue for the `/pricing` route. Serves the shared `PLANS`
+ * definition so the rendered UI and the billed Stripe line items can never drift.
+ */
+async function handleBillingPlans(env: Env): Promise<Response> {
+  return json(
+    {
+      headline: PRICING_HEADLINE,
+      subhead: PRICING_SUBHEAD,
+      coverageNote: PRICING_COVERAGE_NOTE,
+      tracks: {
+        driver: DRIVER_PLAN_IDS.map((id) => PLANS[id]),
+        developer: DEVELOPER_PLAN_IDS.map((id) => PLANS[id]),
+      },
+      plans: PLANS,
+      fleet: { minVehicles: FLEET_MIN_VEHICLES, maxVehicles: FLEET_MAX_VEHICLES },
+      x402: X402,
+    },
+    200,
+    env,
+  );
 }
 
 interface StripeCheckoutSession {
@@ -492,11 +838,12 @@ interface StripeCheckoutSession {
   subscription?: string | { id?: string } | null;
   customer_email?: string | null;
   customer_details?: { email?: string | null } | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 /**
  * Entitlement endpoint. Three modes, in priority order:
- *  1. `{ sessionId }` — verify a completed Checkout session, flip the user to Pro, mint a token.
+ *  1. `{ sessionId }` — verify a completed Checkout session, apply the plan, mint a token.
  *  2. `{ token }`     — validate an existing token against D1 (reload persistence).
  *  3. `{}`            — anonymous probe, always free.
  */
@@ -518,7 +865,7 @@ async function handleBillingEntitlement(request: Request, env: Env): Promise<Res
       session.payment_status === 'paid' ||
       session.payment_status === 'no_payment_required' ||
       session.status === 'complete';
-    if (!paid) return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
+    if (!paid) return json({ isPro: false, tier: 'free', priceLabel: entitlementPriceLabel('free') }, 200, env);
 
     const customerId =
       typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null);
@@ -536,32 +883,50 @@ async function handleBillingEntitlement(request: Request, env: Env): Promise<Res
     if (!userId && email) userId = await findOrCreateUser(email, env);
     if (!userId) return fail('Could not match this checkout to an account', 409, env);
 
+    const fulfilment = planFromMetadata((session.metadata ?? {}) as Record<string, unknown>);
+    const tier = normalizeTier(fulfilment.planId);
     await env.DB.prepare(
       `UPDATE users
-          SET subscription_tier = 'pro',
+          SET subscription_tier = ?,
+              billing_cycle = ?,
+              vehicle_quantity = ?,
               stripe_customer_id = COALESCE(?, stripe_customer_id),
               stripe_subscription_id = COALESCE(?, stripe_subscription_id),
               pro_since = COALESCE(pro_since, unixepoch())
         WHERE id = ?`,
     )
-      .bind(customerId, subscriptionId, userId)
+      .bind(tier, fulfilment.billingCycle, fulfilment.quantity, customerId, subscriptionId, userId)
       .run();
+    if (isApiTier(tier)) {
+      // Changing API tier retires the previous key before the new one is issued.
+      await env.DB.prepare(
+        'UPDATE api_keys SET revoked_at = unixepoch() WHERE user_id = ? AND tier != ? AND revoked_at IS NULL',
+      )
+        .bind(userId, tier)
+        .run();
+      await provisionApiKey(userId, tier, env);
+    }
 
-    return json({ isPro: true, token: await issueToken(userId, env), priceLabel: PRO_PRICE_LABEL }, 200, env);
+    return json(
+      { isPro: isPaidTier(tier), tier, token: await issueToken(userId, env), priceLabel: entitlementPriceLabel(tier) },
+      200,
+      env,
+    );
   }
 
   const token = typeof body?.token === 'string' ? body.token : '';
   if (token) {
     const userId = await verifyToken(token, env);
-    if (!userId) return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
+    if (!userId) return json({ isPro: false, tier: 'free', priceLabel: entitlementPriceLabel('free') }, 200, env);
     const row = await env.DB.prepare('SELECT subscription_tier, pro_until FROM users WHERE id = ?')
       .bind(userId)
       .first<{ subscription_tier: string; pro_until: number | null }>();
-    if (!row) return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
-    return json({ isPro: resolveTier(row) === 'pro', token, priceLabel: PRO_PRICE_LABEL }, 200, env);
+    if (!row) return json({ isPro: false, tier: 'free', priceLabel: entitlementPriceLabel('free') }, 200, env);
+    const tier = resolveTier(row);
+    return json({ isPro: isPaidTier(tier), tier, token, priceLabel: entitlementPriceLabel(tier) }, 200, env);
   }
 
-  return json({ isPro: false, priceLabel: PRO_PRICE_LABEL }, 200, env);
+  return json({ isPro: false, tier: 'free', priceLabel: entitlementPriceLabel('free') }, 200, env);
 }
 
 /** Play Data safety: account + all owned records must be deletable in-app. */
@@ -569,6 +934,7 @@ async function handleAccountDelete(request: Request, env: Env): Promise<Response
   const user = await authUser(request, env);
   if (!user) return fail('Authentication required', 401, env);
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM api_keys WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM vehicle_profiles WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM saved_routes WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
@@ -959,9 +1325,6 @@ async function routeWithEngine(
 
 /** Valhalla /sources_to_targets matrix → simple seconds/metres grid. */
 async function handleMatrix(request: Request, env: Env): Promise<Response> {
-  const user = await authUser(request, env);
-  const svc = await serviceKeyAuth(request, env);
-  if (!user && !svc) return fail('Authentication required', 401, env);
   const body = (await request.json().catch(() => null)) as
     | { sources?: LatLon[]; targets?: LatLon[]; mode?: Mode }
     | null;
@@ -970,8 +1333,14 @@ async function handleMatrix(request: Request, env: Env): Promise<Response> {
   if (sources.length === 0 || targets.length === 0) {
     return fail('sources and targets arrays (1–25 valid points each) are required', 400, env);
   }
+  // Reject out-of-region points before any auth/quota work and before Valhalla.
+  const regionError = regionNotSupported([...sources, ...targets]);
+  if (regionError) return regionError;
+  const user = await authUser(request, env);
+  const svc = await serviceKeyAuth(request, env);
+  if (!user && !svc) return fail('Authentication required', 401, env);
   const mode: Mode = MODES.includes(body?.mode as Mode) ? (body!.mode as Mode) : 'truck';
-  const pro = (user && resolveTier(user) === 'pro') || svc?.tier === 'pro';
+  const pro = (user != null && isPaidTier(resolveTier(user))) || svc?.tier === 'pro';
   if (mode === 'truck' && !pro) {
     return fail('Truck matrix requires a Pro subscription', 403, env);
   }
@@ -1009,6 +1378,298 @@ async function handleMatrix(request: Request, env: Env): Promise<Response> {
   );
 }
 
+// ---------- Internal HGV tooling (Loadcircle Agent Gate) ----------
+
+/** Full HGV dimensional input the Agent Gate forwards (SI units). */
+interface HvgVehicleInput {
+  height_m?: number;
+  weight_t?: number;
+  width_m?: number;
+  length_m?: number;
+  axle_load_t?: number;
+  axle_count?: number;
+  hazmat?: boolean;
+}
+
+/** Map HGV dimensions onto Valhalla `costing_options.truck`. */
+function hvgTruckOptions(v: HvgVehicleInput | undefined): Record<string, number | boolean> {
+  const o: Record<string, number | boolean> = {};
+  if (!v) return o;
+  if (typeof v.height_m === 'number' && v.height_m > 0) o.height = v.height_m;
+  if (typeof v.weight_t === 'number' && v.weight_t > 0) o.weight = v.weight_t;
+  if (typeof v.width_m === 'number' && v.width_m > 0) o.width = v.width_m;
+  if (typeof v.length_m === 'number' && v.length_m > 0) o.length = v.length_m;
+  if (typeof v.axle_load_t === 'number' && v.axle_load_t > 0) o.axle_load = v.axle_load_t;
+  if (typeof v.axle_count === 'number' && v.axle_count > 0) o.axle_count = Math.round(v.axle_count);
+  if (v.hazmat === true) o.hazmat = true;
+  return o;
+}
+
+/** Truck-costed Valhalla body for the internal endpoints. */
+function hvgValhallaBody(locations: LatLon[], opts: Record<string, number | boolean>): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    locations: locations.map((l) => ({ lat: l.lat, lon: l.lon })),
+    costing: 'truck',
+    units: 'kilometers',
+    directions_options: { units: 'kilometers', language: 'en-GB' },
+  };
+  if (Object.keys(opts).length > 0) body.costing_options = { truck: opts };
+  return body;
+}
+
+/** Advisory restriction alerts derived from the enforced truck costing. */
+function hvgWarnings(v: HvgVehicleInput | undefined): RouteWarning[] {
+  const w: RouteWarning[] = [];
+  if (v?.height_m) w.push({ type: 'bridge', title: `Height limit ${v.height_m}m enforced`, detail: 'Valhalla truck costing avoids edges whose OSM maxheight is below this.' });
+  if (v?.weight_t) w.push({ type: 'info', title: `Weight limit ${v.weight_t}t enforced`, detail: 'Valhalla truck costing avoids edges whose OSM maxweight is below this.' });
+  if (v?.width_m) w.push({ type: 'info', title: `Width limit ${v.width_m}m enforced`, detail: 'Valhalla truck costing avoids edges whose OSM maxwidth is below this.' });
+  if (v?.length_m) w.push({ type: 'info', title: `Length limit ${v.length_m}m enforced`, detail: 'Valhalla truck costing avoids edges whose OSM maxlength is below this.' });
+  if (v?.hazmat) w.push({ type: 'info', title: 'Hazmat vehicle', detail: 'Valhalla truck costing honours mapped hazmat restrictions.' });
+  return w;
+}
+
+interface HvgRouteInput {
+  origin?: LatLon;
+  destination?: LatLon;
+  waypoints?: LatLon[];
+  polyline?: [number, number][];
+  vehicle?: HvgVehicleInput;
+}
+
+/** Point in the corridor / polyline → explicit waypoint list (max 8). */
+function corridorWaypoints(body: HvgRouteInput): LatLon[] {
+  const out: LatLon[] = (body.waypoints ?? []).filter(validLatLon).map((p) => ({ lat: p.lat, lon: p.lon }));
+  const poly = Array.isArray(body.polyline) ? body.polyline : [];
+  if (poly.length > 2) {
+    const step = Math.ceil((poly.length - 2) / 8);
+    for (let i = 1; i < poly.length - 1; i += step) {
+      const pt = poly[i];
+      if (Array.isArray(pt) && pt.length === 2 && isFinite(pt[0]) && isFinite(pt[1])) out.push({ lat: pt[1], lon: pt[0] });
+    }
+  }
+  return out.slice(0, 8);
+}
+
+/**
+ * Compute an HGV-legal truck route (Valhalla truck costing) and return it as a
+ * `{ status, payload }` pair, so the internal Agent Gate route and the public metered
+ * `/api/v1/hvg/route` share one implementation.
+ */
+async function computeHvgRoute(
+  body: HvgRouteInput,
+  env: Env,
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const waypoints = (body.waypoints ?? []).filter(validLatLon).slice(0, 8);
+  const opts = hvgTruckOptions(body.vehicle);
+  const started = Date.now();
+  let data: ValhallaResponse;
+  try {
+    data = waypoints.length > 0
+      ? await valhallaRequest(env, '/optimized_route', { ...hvgValhallaBody([body.origin!, ...waypoints, body.destination!], opts), optimize: false })
+      : await valhallaRequest(env, '/route', hvgValhallaBody([body.origin!, body.destination!], opts));
+  } catch {
+    return { status: 502, payload: { error: 'routing_engine_unavailable' } };
+  }
+  const parsed = parseValhallaTrip(data.trip);
+  if (parsed.coordinates.length === 0) {
+    return { status: 422, payload: { error: 'no_low_bridge_safe_route' } };
+  }
+  return {
+    status: 200,
+    payload: {
+      provider: 'valhalla',
+      mode: 'truck',
+      commercial: true,
+      distance_meters: parsed.distance_meters,
+      duration_seconds: parsed.duration_seconds,
+      geometry: { coordinates: parsed.coordinates },
+      steps: parsed.steps,
+      warnings: hvgWarnings(body.vehicle),
+      truck_costing_options: opts,
+      waypoint_count: waypoints.length,
+      compute_ms: Date.now() - started,
+    },
+  };
+}
+
+async function handleInternalHvgRoute(request: Request, env: Env): Promise<Response> {
+  if (!internalServiceAuth(request, env)) return fail('Invalid internal service credential', 401, env);
+  const body = (await request.json().catch(() => null)) as HvgRouteInput | null;
+  if (!body || !validLatLon(body.origin) || !validLatLon(body.destination)) {
+    return fail('origin and destination ({lat, lon}) are required', 400, env);
+  }
+  const regionError = regionNotSupported([body.origin, body.destination, ...(body.waypoints ?? [])]);
+  if (regionError) return regionError;
+  const { status, payload } = await computeHvgRoute(body, env);
+  return json(payload, status, env);
+}
+
+/** x402 fallback headers, offered when a caller is over quota and should switch to metered payment. */
+function x402FallbackHeaders(): Record<string, string> {
+  return {
+    'X-402-Required': 'true',
+    'X-402-Price': X402.unitDisplay,
+    'X-402-Payment-Endpoint': X402.gateUrl,
+  };
+}
+
+/** Live quota state headers, returned on every metered response. */
+function quotaHeaders(row: ApiKeyRow): Record<string, string> {
+  return {
+    'X-Quota-Limit': String(row.quota),
+    'X-Quota-Used': String(row.used),
+    'X-Quota-Reset': String((row.period_start + API_QUOTA_PERIOD_SECONDS) * 1000),
+  };
+}
+
+function jsonWithHeaders(data: unknown, status: number, extra: Record<string, string>): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...extra },
+  });
+}
+
+/**
+ * Public metered HGV routing endpoint (`POST /api/v1/hvg/route`). Authenticated with a
+ * scoped `X-API-Key` (smk_…) and counted against the key's monthly quota: a missing or
+ * unknown key is rejected `401`, a key over quota is blocked `402` with x402 fallback
+ * headers pointing at the pay-per-route gate.
+ */
+async function handleV1HvgRoute(request: Request, env: Env): Promise<Response> {
+  const key = await apiKeyAuth(request, env);
+  if (!key) return fail('A valid X-API-Key is required', 401, env);
+
+  const current = await refreshApiQuotaWindow(key, env);
+  if (current.used >= current.quota) {
+    return jsonWithHeaders(
+      {
+        error: 'monthly_quota_exceeded',
+        tier: current.tier,
+        quota: current.quota,
+        used: current.used,
+        quota_reset: (current.period_start + API_QUOTA_PERIOD_SECONDS) * 1000,
+        x402: { unit: X402.unitDisplay, endpoint: X402.gateUrl, header: X402.paymentRequestHeader },
+      },
+      402,
+      { ...quotaHeaders(current), ...x402FallbackHeaders() },
+    );
+  }
+
+  const body = (await request.json().catch(() => null)) as HvgRouteInput | null;
+  if (!body || !validLatLon(body.origin) || !validLatLon(body.destination)) {
+    return jsonWithHeaders(
+      { error: 'origin and destination ({lat, lon}) are required' },
+      400,
+      quotaHeaders(current),
+    );
+  }
+
+  const regionPayload = regionGuardPayload([body.origin, body.destination, ...(body.waypoints ?? [])]);
+  if (regionPayload) return jsonWithHeaders(regionPayload, 400, quotaHeaders(current));
+
+  const { status, payload } = await computeHvgRoute(body, env);
+  if (status !== 200) return jsonWithHeaders(payload, status, quotaHeaders(current));
+
+  const used = current.used + 1;
+  await env.DB.prepare('UPDATE api_keys SET used = ? WHERE id = ?').bind(used, key.id).run();
+  return jsonWithHeaders(
+    {
+      ...payload,
+      quota: {
+        tier: current.tier,
+        limit: current.quota,
+        used,
+        reset: (current.period_start + API_QUOTA_PERIOD_SECONDS) * 1000,
+      },
+    },
+    200,
+    quotaHeaders({ ...current, used }),
+  );
+}
+
+async function handleInternalHvgRestrictions(request: Request, env: Env): Promise<Response> {
+  if (!internalServiceAuth(request, env)) return fail('Invalid internal service credential', 401, env);
+  const body = (await request.json().catch(() => null)) as HvgRouteInput | null;
+  if (!body) return fail('A JSON body is required', 400, env);
+
+  // Accept a postcode/coordinate pair, or a route polyline whose ends are the trip.
+  const poly = Array.isArray(body.polyline) ? body.polyline : [];
+  let origin = validLatLon(body.origin) ? body.origin : null;
+  let destination = validLatLon(body.destination) ? body.destination : null;
+  if (!origin && poly.length >= 2) {
+    const first = poly[0];
+    const last = poly[poly.length - 1];
+    if (Array.isArray(first) && Array.isArray(last) && first.length === 2 && last.length === 2) {
+      origin = { lat: first[1], lon: first[0] };
+      destination = { lat: last[1], lon: last[0] };
+    }
+  }
+  if (!origin || !destination) {
+    return fail('origin and destination ({lat, lon}) or a polyline with >= 2 points is required', 400, env);
+  }
+  const waypoints = corridorWaypoints(body);
+  const regionError = regionNotSupported([origin, destination, ...waypoints]);
+  if (regionError) return regionError;
+  const opts = hvgTruckOptions(body.vehicle);
+  let data: ValhallaResponse;
+  try {
+    data = waypoints.length > 0
+      ? await valhallaRequest(env, '/optimized_route', { ...hvgValhallaBody([origin, ...waypoints, destination], opts), optimize: false })
+      : await valhallaRequest(env, '/route', hvgValhallaBody([origin, destination], opts));
+  } catch {
+    // A blocked truck route surfaces as an engine failure from Valhalla.
+    return json(
+      {
+        verdict: 'FAIL',
+        reason: 'no_legal_hgv_route',
+        vehicle: body.vehicle ?? {},
+        route_found: false,
+        restriction_source: 'valhalla_truck_costing',
+        alerts: [{ type: 'height_or_weight', severity: 'critical', title: 'No HGV-legal route found', detail: 'The truck engine could not find a route clear of the supplied height/weight/width limits.' }],
+        checked_at: new Date().toISOString(),
+      },
+      200,
+      env,
+    );
+  }
+  const parsed = parseValhallaTrip(data.trip);
+  if (parsed.coordinates.length === 0) {
+    return json(
+      {
+        verdict: 'FAIL',
+        reason: 'no_legal_hgv_route',
+        vehicle: body.vehicle ?? {},
+        route_found: false,
+        restriction_source: 'valhalla_truck_costing',
+        alerts: [{ type: 'height_or_weight', severity: 'critical', title: 'No HGV-legal route found', detail: 'No route clear of the supplied height/weight/width limits.' }],
+        checked_at: new Date().toISOString(),
+      },
+      200,
+      env,
+    );
+  }
+  const alerts = hvgWarnings(body.vehicle).map((w) => ({
+    type: w.type === 'bridge' ? 'height' : 'weight',
+    severity: 'info' as 'info' | 'critical',
+    title: w.title,
+    detail: w.detail,
+  }));
+  return json(
+    {
+      verdict: alerts.some((a) => a.severity === 'critical') ? 'FAIL' : 'PASS',
+      vehicle: body.vehicle ?? {},
+      route_found: true,
+      distance_meters: parsed.distance_meters,
+      duration_seconds: parsed.duration_seconds,
+      restriction_source: 'valhalla_truck_costing',
+      alerts,
+      checked_at: new Date().toISOString(),
+    },
+    200,
+    env,
+  );
+}
+
 /**
  * TruckRoute Pro -> SolidMaps Pro bridge. A signed-in SolidMaps user submits the RevenueCat
  * app_user_id their TruckRoute subscription lives under; the worker validates it server-side
@@ -1038,7 +1699,7 @@ async function handleRevCatExchange(request: Request, env: Env): Promise<Respons
   if (!entry) return fail('TruckRoute Pro is not active for that account ID', 404, env);
   const expires = entry[1].expires_date ? Math.floor(new Date(entry[1].expires_date).getTime() / 1000) : null;
   await env.DB.prepare(
-    "UPDATE users SET subscription_tier = 'pro', pro_until = COALESCE(?, pro_until) WHERE id = ?"
+    "UPDATE users SET subscription_tier = 'solo_pro', pro_until = COALESCE(?, pro_until) WHERE id = ?"
   )
     .bind(expires, user.id)
     .run();
@@ -1354,12 +2015,14 @@ async function handleRoute(request: Request, env: Env, ctx: ExecutionContext): P
     return fail('Invalid request: origin, destination and a valid mode are required', 400, env);
   }
   const { origin, destination, mode } = body;
+  const regionError = regionNotSupported([origin, destination, ...(body.waypoints ?? [])]);
+  if (regionError) return regionError;
   const user = await authUser(request, env);
   const svc = await serviceKeyAuth(request, env);
-  const tier: SubscriptionTier =
-    user && resolveTier(user) === 'pro' ? 'pro' : svc?.tier === 'pro' ? 'pro' : 'free';
+  const userTier: SubscriptionTier = user ? resolveTier(user) : 'free';
+  const tier: SubscriptionTier = isPaidTier(userTier) ? userTier : svc?.tier === 'pro' ? 'solo_pro' : 'free';
 
-  if (mode === 'truck' && tier !== 'pro') {
+  if (mode === 'truck' && !isPaidTier(tier)) {
     return fail('Truck routing requires a Pro subscription', 403, env);
   }
 
@@ -1379,7 +2042,7 @@ async function handleRoute(request: Request, env: Env, ctx: ExecutionContext): P
       emissions_class: null,
     };
   }
-  if (!profile && (mode === 'truck' || mode === 'car') && tier === 'pro' && user && body.vehicle_id) {
+  if (!profile && (mode === 'truck' || mode === 'car') && isPaidTier(tier) && user && body.vehicle_id) {
     const row = await env.DB.prepare('SELECT * FROM vehicle_profiles WHERE id = ? AND user_id = ?')
       .bind(body.vehicle_id, user.id)
       .first<VehicleProfileRow>();
@@ -1389,7 +2052,7 @@ async function handleRoute(request: Request, env: Env, ctx: ExecutionContext): P
 
   // Pro multi-stop: intermediate stops ride Valhalla /optimized_route.
   const waypoints = (body.waypoints ?? []).filter(validLatLon).slice(0, 8);
-  if (waypoints.length > 0 && tier !== 'pro') {
+  if (waypoints.length > 0 && !isPaidTier(tier)) {
     return fail('Multi-stop routing requires a Pro subscription', 403, env);
   }
   // Cache key covers the full stop list so multi-stop responses never collide.
@@ -1710,7 +2373,13 @@ function withCors(response: Response, request: Request, env: Env): Response {
   if (origin) {
     headers.set('Access-Control-Allow-Origin', origin);
     headers.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    // X-API-Key / X-402-Payment let the developer console call the metered HGV
+    // endpoints from the browser; the quota + x402 headers must be readable back.
+    headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key, X-402-Payment');
+    headers.set(
+      'Access-Control-Expose-Headers',
+      'X-402-Required, X-402-Price, X-402-Payment-Endpoint, X-Quota-Limit, X-Quota-Used, X-Quota-Reset',
+    );
     headers.set('Vary', 'Origin');
   } else {
     headers.delete('Access-Control-Allow-Origin');
@@ -1738,10 +2407,16 @@ export default {
       else if (seg[1] === 'vehicle-profile' && request.method === 'GET') inner = await handleVehicleProfileList(request, env);
       else if (seg[1] === 'vehicle-profile' && request.method === 'POST') inner = await handleVehicleProfileCreate(request, env);
       else if (seg[1] === 'matrix' && request.method === 'POST') inner = await handleMatrix(request, env);
+      else if (seg[1] === 'internal' && seg[2] === 'hvg' && seg[3] === 'route' && request.method === 'POST') inner = await handleInternalHvgRoute(request, env);
+      else if (seg[1] === 'internal' && seg[2] === 'hvg' && seg[3] === 'restrictions' && request.method === 'POST') inner = await handleInternalHvgRestrictions(request, env);
+      else if (seg[1] === 'v1' && seg[2] === 'hvg' && seg[3] === 'route' && request.method === 'POST') inner = await handleV1HvgRoute(request, env);
       else if (seg[1] === 'feedback' && request.method === 'POST') inner = await handleFeedback(request, env);
       else if (seg[1] === 'tiles' && request.method === 'GET') inner = await handleTiles(url, env, ctx);
       else if (seg[1] === 'live' && seg[2] === 'vehicles' && request.method === 'GET') inner = await handleLiveVehicles(url, env, ctx);
       else if (seg[1] === 'live' && seg[2] === 'rivers' && request.method === 'GET') inner = await handleLiveRivers(url, env);
+      else if (seg[1] === 'billing' && seg[2] === 'plans' && request.method === 'GET') inner = await handleBillingPlans(env);
+      else if (seg[1] === 'billing' && seg[2] === 'api-keys' && request.method === 'GET') inner = await handleListApiKeys(request, env);
+      else if (seg[1] === 'billing' && seg[2] === 'checkout' && request.method === 'POST') inner = await handleCreateCheckout(request, env);
       else if (seg[1] === 'billing' && seg[2] === 'create-checkout' && request.method === 'POST') inner = await handleCreateCheckout(request, env);
       else if (seg[1] === 'billing' && seg[2] === 'entitlement' && request.method === 'POST') inner = await handleBillingEntitlement(request, env);
       else if (seg[1] === 'billing' && seg[2] === 'webhook' && request.method === 'POST') inner = await handleStripeWebhook(request, env);

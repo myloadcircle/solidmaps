@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MapView } from '@/components/SolidMap';
 import RoutePlanner from '@/components/RoutePlanner';
+import HomePricing from '@/components/HomePricing';
 import ActiveNavigation from '@/components/ActiveNavigation';
 import VehicleProfileManager from '@/components/VehicleProfileManager';
 import Onboarding, { hasSeenOnboarding } from '@/components/Onboarding';
@@ -19,19 +20,56 @@ import { useSolidMapsPro } from '@/lib/useSolidMapsPro';
 import { useLiveTwinPreview, PREVIEW_DURATION_SEC } from '@/lib/useLiveTwinPreview';
 import { useLiveTwinTelemetry } from '@/lib/useLiveTwinTelemetry';
 import LiveTwinProModal from '@/components/LiveTwinProModal';
-import { LiveTwinCountdownPill, TimeTravelNudge } from '@/components/LiveTwinPanel';
+import { LiveTwinUpgradePill, TimeTravelNudge } from '@/components/LiveTwinPanel';
 import { PlaybackTimelineScrubber } from '@/components/PlaybackTimelineScrubber';
 import type { LatLon, Mode, ParkingZone, RouteResponse } from '@/shared/types';
+import { isPaidTier, tierLabel } from '@/shared/plans';
 
 const SolidMap = dynamic(() => import('@/components/SolidMap').then((m) => m.SolidMap), { ssr: false });
 
-/** "Try Time-Travel" hint window inside the 60-second preview, in seconds elapsed. */
-const NUDGE_FROM_SEC = 10;
-const NUDGE_UNTIL_SEC = 45;
+/** "Try Time-Travel" hint window inside the preview, in seconds elapsed. */
+const NUDGE_FROM_SEC = 8;
+const NUDGE_UNTIL_SEC = 20;
+
+/** Remembers, for the session, that this page is the installed app (see isInstalledApp). */
+const INSTALLED_APP_KEY = 'solidmaps:installed-app';
+
+/**
+ * True when the page is running as the installed app — an Android TWA or an installed
+ * PWA — rather than a browser tab. The website keeps the sign-in form: it is how web
+ * users reach Pro (Stripe checkout). The Android build reaches Pro through Play Billing
+ * instead, so the sign-in chrome is hidden there. `?app=1` / `?web=1` force either mode.
+ */
+function isInstalledApp(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('web') === '1') return false;
+  if (params.get('app') === '1') return true;
+  try {
+    if (sessionStorage.getItem(INSTALLED_APP_KEY) === '1') return true;
+  } catch {
+    /* storage may be unavailable; fall through to live detection */
+  }
+  const standalone =
+    // A TWA sets the referrer to its own package on the first navigation only.
+    document.referrer.startsWith('android-app://') ||
+    ['standalone', 'fullscreen', 'minimal-ui'].some(
+      (mode) => window.matchMedia?.(`(display-mode: ${mode})`).matches,
+    ) ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (standalone) {
+    try {
+      sessionStorage.setItem(INSTALLED_APP_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  }
+  return standalone;
+}
 
 export default function Home() {
   const { user, login, logout, loading, refresh } = useAuth();
   const [route, setRoute] = useState<RouteResponse | null>(null);
+  const [navigating, setNavigating] = useState(false);
   const [bridgeCheck, setBridgeCheck] = useState<BridgeCheck | null>(null);
   const [parkingZones, setParkingZones] = useState<ParkingZone[]>([]);
   const [showVehicles, setShowVehicles] = useState(false);
@@ -45,6 +83,9 @@ export default function Home() {
   const [showRollout, setShowRollout] = useState(false);
   const [showSuggest, setShowSuggest] = useState(false);
   const [proToast, setProToast] = useState(false);
+  // Set after mount: the server-rendered markup is always the web variant (see isInstalledApp).
+  const [installedApp, setInstalledApp] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const mapRef = useRef<MapView | null>(null);
   const lastPlanRef = useRef<{ origin: LatLon; destination: LatLon; mode: Mode; vehicle_id?: string } | null>(null);
 
@@ -100,7 +141,7 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('upgrade') !== 'success') return;
     refresh().then((next) => {
-      if (next?.subscription_tier === 'pro') setProToast(true);
+      if (isPaidTier(next?.subscription_tier)) setProToast(true);
     });
     params.delete('upgrade');
     const qs = params.toString();
@@ -131,6 +172,30 @@ export default function Home() {
       });
   }, [refresh]);
 
+  // Decide whether we are the installed app. Runs after mount so the web markup hydrates first.
+  useEffect(() => {
+    setInstalledApp(isInstalledApp());
+  }, []);
+
+  // The More panel pushes a history entry on open, so the Android back button closes it.
+  useEffect(() => {
+    const onPop = () => setShowMore(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const openMore = useCallback(() => {
+    setShowMore(true);
+    window.history.pushState({ solidmapsMore: true }, '');
+  }, []);
+
+  const closeMore = useCallback(() => {
+    setShowMore(false);
+    if ((window.history.state as { solidmapsMore?: boolean } | null)?.solidmapsMore) {
+      window.history.back();
+    }
+  }, []);
+
   const handleMapReady = useCallback((map: MapView) => {
     mapRef.current = map;
   }, []);
@@ -153,9 +218,18 @@ export default function Home() {
       });
   }, []);
 
+  // Driver mode is only live while a route is on screen.
+  useEffect(() => {
+    if (!route) setNavigating(false);
+  }, [route]);
+
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-slate-900 font-sans text-slate-100">
-      <SolidMap
+    <>
+      {/* Full-viewport map: keeps the primary viewport map-first and every map
+          control unobstructed. The compact pricing section below is reached by
+          scrolling, never overlaid on the map. */}
+      <main className="relative h-dvh w-full overflow-hidden bg-slate-900 font-sans text-slate-100">
+        <SolidMap
         route={route}
         parkingZones={parkingZones}
         liveFrame={twin.frame}
@@ -195,17 +269,17 @@ export default function Home() {
             solid<span className="text-sky-400">maps</span>
           </span>
         </h1>
-        <div className="flex items-center gap-2">
+        <div className={installedApp ? 'hidden' : 'hide-in-app flex items-center gap-2'}>
           {loading ? null : user ? (
             <>
               <span
-                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                  user.subscription_tier === 'pro' ? 'bg-amber-400 text-slate-900' : 'bg-slate-700'
+                className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${
+                  isPaidTier(user.subscription_tier) ? 'bg-amber-400 text-slate-900' : 'bg-slate-700'
                 }`}
               >
-                {user.subscription_tier.toUpperCase()}
+                {tierLabel(user.subscription_tier)}
               </span>
-              {user.subscription_tier === 'pro' && (
+              {isPaidTier(user.subscription_tier) && (
                 <button
                   onClick={() => setShowVehicles((v) => !v)}
                   className="rounded-lg border border-slate-600 px-2 py-1 text-xs"
@@ -291,9 +365,8 @@ export default function Home() {
       )}
 
       <div className="pointer-events-none absolute left-3 top-14 z-20 flex flex-col items-start gap-2">
-        {!pro.isPro && preview.secondsRemaining > 0 && (
-          <LiveTwinCountdownPill
-            secondsRemaining={preview.secondsRemaining}
+        {!pro.isPro && (
+          <LiveTwinUpgradePill
             onUpgrade={() =>
               pro.startUpgrade().catch(() =>
                 setNotice('Could not start checkout right now. Please try again.'),
@@ -319,10 +392,11 @@ export default function Home() {
           bridgeCheck={bridgeCheck}
           onClose={() => setRoute(null)}
           onReroute={handleReroute}
+          onNavigatingChange={setNavigating}
         />
       )}
 
-      {showVehicles && user?.subscription_tier === 'pro' && (
+      {showVehicles && isPaidTier(user?.subscription_tier) && (
         <VehicleProfileManager onClose={() => setShowVehicles(false)} />
       )}
 
@@ -332,25 +406,113 @@ export default function Home() {
         onParkingZones={setParkingZones}
         onPlanned={handlePlanned}
         onBridgeCheck={setBridgeCheck}
+        hidden={navigating}
       />
-      <div className="absolute bottom-4 right-4 z-10 flex items-center gap-3 rounded-md border border-gray-800 bg-gray-900/90 px-3 py-1.5 font-mono text-xs text-gray-400 shadow-lg">
-        <a
-          href="#whats-new"
-          onClick={(e) => {
-            e.preventDefault();
-            setShowRollout(true);
-          }}
-          className="hover:text-slate-200"
+      <button
+        onClick={openMore}
+        aria-label="More"
+        aria-haspopup="dialog"
+        className="absolute bottom-4 right-4 z-10 flex items-center gap-1.5 rounded-full border border-gray-800 bg-gray-900/90 px-3 py-2 font-mono text-xs text-gray-300 shadow-lg transition-colors hover:text-slate-100"
+      >
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.7" />
+          <circle cx="12" cy="12" r="1.7" />
+          <circle cx="19" cy="12" r="1.7" />
+        </svg>
+        More
+      </button>
+
+      {showMore && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="More"
+          className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 backdrop-blur"
         >
-          What’s new
-        </a>
-        <span aria-hidden="true">·</span>
-        <a href="/privacy.html" className="hover:text-slate-200">Privacy</a>
-        <span aria-hidden="true">·</span>
-        <a href="/terms.html" className="hover:text-slate-200">Terms</a>
-        <span aria-hidden="true">·</span>
-        <a href="https://play.google.com/store/apps/developer?id=Loadcircle" target="_blank" rel="noopener" className="hover:text-slate-200">More apps</a>
-      </div>
+          <header className="flex items-center gap-3 border-b border-slate-800 px-4 py-3">
+            <button
+              onClick={closeMore}
+              aria-label="Back"
+              className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:border-slate-500"
+            >
+              ←
+            </button>
+            <h2 className="text-base font-semibold text-slate-100">More</h2>
+          </header>
+          <nav className="flex-1 overflow-y-auto p-4">
+            <ul className="mx-auto max-w-md space-y-2">
+              <li>
+                {/* Opens in the same tab: inside the Android app this keeps the system back
+                    button, and on web it is the canonical /pricing landing route. */}
+                <a
+                  href="/pricing"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-left"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-100">Pricing</span>
+                    <span className="block text-xs text-slate-400">Driver, fleet and developer API plans</span>
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">›</span>
+                </a>
+              </li>
+              <li>
+                <button
+                  onClick={() => {
+                    setShowRollout(true);
+                    closeMore();
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-left"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-100">What’s new</span>
+                    <span className="block text-xs text-slate-400">Satnav rollout and the latest updates</span>
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">›</span>
+                </button>
+              </li>
+              <li>
+                <a
+                  href="/privacy.html"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-left"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-100">Privacy</span>
+                    <span className="block text-xs text-slate-400">What we store, and how to delete it</span>
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">›</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/terms.html"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-left"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-100">Terms</span>
+                    <span className="block text-xs text-slate-400">Terms of service</span>
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">›</span>
+                </a>
+              </li>
+              <li>
+                {/* Opens in the same tab: inside the Android app this shows a Custom Tab with
+                    the system back button, so the user is never stranded in another browser. */}
+                <a
+                  href="https://play.google.com/store/apps/dev?id=7766316863251645763"
+                  rel="noopener"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-left"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-100">More apps</span>
+                    <span className="block text-xs text-slate-400">Other apps by Loadcircle on Google Play</span>
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">›</span>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      )}
       <LiveTwinProModal
         isOpen={preview.isPaywallOpen}
         priceLabel={pro.priceLabel}
@@ -361,6 +523,9 @@ export default function Home() {
           )}
         onClose={preview.closePaywall}
       />
-    </main>
+      </main>
+
+      <HomePricing />
+    </>
   );
 }

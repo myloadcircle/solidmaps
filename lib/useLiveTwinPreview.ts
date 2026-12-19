@@ -3,7 +3,29 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** Length of the free 3D Live Twin preview, in seconds. */
-export const PREVIEW_DURATION_SEC = 60;
+export const PREVIEW_DURATION_SEC = 20;
+
+/**
+ * sessionStorage flag so the upgrade modal auto-opens at most once per app open.
+ * A reload or in-app navigation within the same session must not re-pop it.
+ */
+const PAYWALL_SHOWN_KEY = 'sm-livetwin-paywall-shown';
+
+function hasAutoOpenedPaywall(): boolean {
+  try {
+    return sessionStorage.getItem(PAYWALL_SHOWN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markAutoOpenedPaywall(): void {
+  try {
+    sessionStorage.setItem(PAYWALL_SHOWN_KEY, '1');
+  } catch {
+    /* storage unavailable (private mode) — fall back to per-mount behaviour */
+  }
+}
 
 export interface LiveTwinPreviewState {
   /** Seconds left in the free preview; 0 once elapsed (stays at the full duration for Pro). */
@@ -21,8 +43,10 @@ export interface LiveTwinPreviewState {
 }
 
 /**
- * Grants non-Pro users a 60-second window of the live 3D UK Twin (15s telemetry and
- * 48-hour scrubbing), then locks it and raises the paywall. Pro users are never gated.
+ * Grants non-Pro users a short window of the live 3D UK Twin (15s telemetry and
+ * 48-hour scrubbing), then locks it. The upgrade modal auto-opens at most once per
+ * app open (sessionStorage-gated) so it never nags; it still opens on demand when a
+ * locked scrub is attempted. Pro users are never gated.
  */
 export function useLiveTwinPreview(isPro: boolean): LiveTwinPreviewState {
   const [secondsRemaining, setSecondsRemaining] = useState(PREVIEW_DURATION_SEC);
@@ -38,7 +62,10 @@ export function useLiveTwinPreview(isPro: boolean): LiveTwinPreviewState {
       setSecondsRemaining(remaining);
       if (remaining === 0) {
         clearInterval(timer);
-        setPaywallOpen(true);
+        if (!hasAutoOpenedPaywall()) {
+          markAutoOpenedPaywall();
+          setPaywallOpen(true);
+        }
       }
     }, 1000);
     return () => clearInterval(timer);

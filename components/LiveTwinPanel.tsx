@@ -1,24 +1,18 @@
 'use client';
 
-interface LiveTwinCountdownPillProps {
-  secondsRemaining: number;
+interface LiveTwinUpgradePillProps {
   onUpgrade: () => void;
 }
 
-/** Top pill shown during the free 60-second 3D Live Twin preview. */
-export function LiveTwinCountdownPill({ secondsRemaining, onUpgrade }: LiveTwinCountdownPillProps) {
+/** Quiet upgrade affordance shown to non-Pro users — no countdown, no nagging. */
+export function LiveTwinUpgradePill({ onUpgrade }: LiveTwinUpgradePillProps) {
   return (
     <button
       type="button"
       onClick={onUpgrade}
       className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-100 shadow-lg backdrop-blur transition hover:border-amber-300"
     >
-      <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
       <span className="font-semibold tracking-tight text-sky-300">LIVE 3D UK TWIN</span>
-      <span aria-hidden="true" className="text-slate-500">
-        ·
-      </span>
-      <span className="tabular-nums">{secondsRemaining}s Free Preview</span>
       <span aria-hidden="true" className="text-slate-500">
         ·
       </span>

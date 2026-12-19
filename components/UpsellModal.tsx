@@ -20,7 +20,7 @@ export default function UpsellModal({ feature, onClose }: UpsellModalProps) {
   const startCheckout = () => {
     setCheckout('busy');
     api
-      .createCheckout(window.location.origin)
+      .createCheckout({ planId: 'solo_pro', returnUrl: window.location.origin })
       .then((res) => {
         window.location.href = res.checkoutUrl;
       })

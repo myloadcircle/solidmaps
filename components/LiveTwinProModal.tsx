@@ -9,7 +9,7 @@ interface LiveTwinProModalProps {
 }
 
 /**
- * Upgrade prompt for the 3D Live Twin. Shown when the free 60-second preview runs out
+ * Upgrade prompt for the 3D Live Twin. Shown when the free preview runs out
  * (or a locked 48-hour scrub is attempted); dismissing it keeps standard navigation.
  */
 export default function LiveTwinProModal({
@@ -34,13 +34,13 @@ export default function LiveTwinProModal({
         onClick={(e) => e.stopPropagation()}
       >
         <span className="inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300">
-          60s Live Twin Preview Ended
+          Live Twin Preview Ended
         </span>
         <h2 id="solidmaps-pro-title" className="mt-3 text-xl font-bold">
           Keep the Live 3D UK Twin Unlocked
         </h2>
         <p className="mt-2 text-sm text-slate-300">
-          Your 60-second preview of real-time UK transit, waterways and 48-hour time travel has wrapped
+          Your free preview of real-time UK transit, waterways and 48-hour time travel has wrapped
           up. Upgrade to <strong className="font-semibold text-slate-100">SolidMaps Pro</strong> for
           continuous access — standard navigation stays active either way.
         </p>

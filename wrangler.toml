@@ -23,8 +23,20 @@ PMTILES_URL = "https://build.protomaps.com/20260519.pmtiles"
 # Set the secrets first (never commit them):
 #   npx wrangler secret put STRIPE_SECRET_KEY
 #   npx wrangler secret put STRIPE_WEBHOOK_SECRET
-# The Pro Price ID is not a secret; set it here or as a dashboard var:
-STRIPE_PRICE_ID = "price_1UkRWN3C6smqFKLa0bPtHzYA"
+#
+# Per-plan Price IDs are NOT secrets — set them here or as dashboard vars. They are
+# optional: when a plan's id is left unset, POST /api/billing/checkout falls back to
+# inline `price_data` built from shared/plans.ts, so the full dual-track catalogue
+# works before any Stripe dashboard setup. Create the matching prices in Stripe and
+# fill these in to switch to dashboard-managed pricing.
+#   solo_pro       £9.99/month      solo_lifetime  £59.99 one-off
+#   fleet          £19.99/vehicle/mo
+#   api_growth     £49/month (15,000 routes)     api_scale  £149/month (60,000 routes)
+# STRIPE_PRICE_SOLO_PRO      = "price_…"
+# STRIPE_PRICE_SOLO_LIFETIME = "price_…"
+# STRIPE_PRICE_FLEET         = "price_…"
+# STRIPE_PRICE_API_GROWTH    = "price_…"
+# STRIPE_PRICE_API_SCALE     = "price_…"
 
 # --- Routing engine -----------------------------------------------------------
 # Active: the OSRM public demo server (no truck restrictions, no SLA).

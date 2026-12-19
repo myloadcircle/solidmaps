@@ -60,18 +60,23 @@ export default function ActiveNavigation({
   bridgeCheck,
   onClose,
   onReroute,
+  onNavigatingChange,
 }: {
   route: RouteResponse;
   map: MapView | null;
   bridgeCheck?: BridgeCheck | null;
   onClose: () => void;
   onReroute: (from: LatLon) => void;
+  /** Reports whether guidance is live, so the shell can enter driver mode. */
+  onNavigatingChange?: (navigating: boolean) => void;
 }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [navigating, setNavigating] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<{ meters: number; seconds: number } | null>(null);
   const [speedKmh, setSpeedKmh] = useState<number | null>(null);
+  // Lets the driver collapse the guidance card to a slim strip so it stops covering the map.
+  const [collapsed, setCollapsed] = useState(false);
   const offRouteRef = useRef(0);
   const stepIndexRef = useRef(0);
   const approachAnnouncedRef = useRef(-1);
@@ -84,6 +89,11 @@ export default function ActiveNavigation({
     setRemaining(null);
     offRouteRef.current = 0;
   }, [route]);
+
+  // Driver mode: tell the shell whether guidance is live so it can hide the planner.
+  useEffect(() => {
+    onNavigatingChange?.(navigating);
+  }, [navigating, onNavigatingChange]);
 
   const coordinates = route.geometry?.coordinates ?? [];
   const totalMeters = route.distance_meters;
@@ -161,11 +171,20 @@ export default function ActiveNavigation({
         } else {
           offRouteRef.current = 0;
         }
+        // Draw the driver's own position so they can see where they are on the road.
+        map?.setDriverLocation({ lat: here.lat, lon: here.lon, heading: pos.coords.heading ?? null });
+        // Centre a little ahead of the vehicle (Google-Maps style) so the road, the next turn
+        // and the destination stay visible above this card instead of being hidden behind it.
+        const heading = pos.coords.heading ?? map?.getBearing() ?? 0;
+        const aheadM = 160;
+        const rad = (heading * Math.PI) / 180;
+        const dLat = (Math.cos(rad) * aheadM) / 111320;
+        const dLon = (Math.sin(rad) * aheadM) / (111320 * Math.cos((here.lat * Math.PI) / 180));
         map?.easeTo({
-          center: [here.lon, here.lat],
-          zoom: 16.5,
-          bearing: pos.coords.heading ?? map.getBearing(),
-          pitch: 55,
+          center: [here.lon + dLon, here.lat + dLat],
+          zoom: 16,
+          bearing: heading,
+          pitch: 60,
           duration: 800,
         });
       },
@@ -174,6 +193,7 @@ export default function ActiveNavigation({
     );
     return () => {
       navigator.geolocation.clearWatch(watchId);
+      map?.setDriverLocation(null);
       document.removeEventListener('visibilitychange', relock);
       void wakeLockRef.current?.release().catch(() => {});
       wakeLockRef.current = null;
@@ -240,6 +260,14 @@ export default function ActiveNavigation({
             </button>
           )}
           <button
+            onClick={() => setCollapsed((c) => !c)}
+            className="rounded-lg border border-slate-600 px-2.5 py-1 text-sm"
+            aria-label={collapsed ? 'Expand navigation panel' : 'Minimise navigation panel'}
+            title={collapsed ? 'Expand' : 'Minimise'}
+          >
+            {collapsed ? '▴' : '▾'}
+          </button>
+          <button
             onClick={onClose}
             className="rounded-lg border border-slate-600 px-3 py-1 text-sm"
             aria-label="End navigation"
@@ -249,6 +277,8 @@ export default function ActiveNavigation({
         </div>
       </div>
 
+      {!collapsed && (
+        <>
       {route.provider === 'haversine' && (
         <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/15 p-3 text-sm text-amber-300">
           ⚠️ Straight-line estimate — road routing unavailable. No turn-by-turn directions.
@@ -348,6 +378,8 @@ export default function ActiveNavigation({
             ›
           </button>
         </div>
+      )}
+        </>
       )}
     </div>
   );

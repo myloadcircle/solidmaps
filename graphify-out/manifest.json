@@ -6,27 +6,27 @@
     "semantic_hash": ""
   },
   "app/page.tsx": {
-    "mtime": 1796752992.7805939,
-    "seen": 1796753095.1768532,
-    "ast_hash": "a25db8f77d311dd26c95b6097fcac3f9",
+    "mtime": 1797698529.8300807,
+    "seen": 1797700535.4537523,
+    "ast_hash": "5e2439295fdf7ebc5d9ee198a34c54e0",
     "semantic_hash": ""
   },
   "components/ActiveNavigation.tsx": {
-    "mtime": 1793897047.5131776,
-    "seen": 1796743130.2359047,
-    "ast_hash": "dc13aaa02786249da60981f91c7e11a5",
+    "mtime": 1796855764.025678,
+    "seen": 1796855948.731953,
+    "ast_hash": "df6e9a088c2a57193701f64e130bf327",
     "semantic_hash": ""
   },
   "components/LocationInput.tsx": {
-    "mtime": 1790876924.468301,
-    "seen": 1796743130.2359226,
-    "ast_hash": "2f6b114cc747c34e919b524ba62be952",
+    "mtime": 1796855782.498263,
+    "seen": 1796855948.7319636,
+    "ast_hash": "18dd4ec8a2518f45329e5618924d9f86",
     "semantic_hash": ""
   },
   "components/RoutePlanner.tsx": {
-    "mtime": 1793891862.1665082,
-    "seen": 1796743130.2359352,
-    "ast_hash": "38ed5fd94caa4342087ca312b0362f8c",
+    "mtime": 1796908889.2894046,
+    "seen": 1797700535.4538174,
+    "ast_hash": "51f2e73ce9fce6db53364f5f654d5d0d",
     "semantic_hash": ""
   },
   "components/ServiceWorkerRegister.tsx": {
@@ -36,15 +36,15 @@
     "semantic_hash": ""
   },
   "components/SolidMap.tsx": {
-    "mtime": 1796755744.4173172,
-    "seen": 1796755938.0986354,
-    "ast_hash": "94d398e7929930734651d3e79347323e",
+    "mtime": 1796857479.2586744,
+    "seen": 1797700535.4538257,
+    "ast_hash": "a1c2c71c71d3b9837927d594b6bb0102",
     "semantic_hash": ""
   },
   "components/UpsellModal.tsx": {
-    "mtime": 1796741056.2982366,
-    "seen": 1796743130.235948,
-    "ast_hash": "bc857b04dda6a29062eb7530c885f3c9",
+    "mtime": 1796908858.2880821,
+    "seen": 1797700535.4538305,
+    "ast_hash": "4b964e56782e97e6689d5f5a4da1232d",
     "semantic_hash": ""
   },
   "components/VehicleProfileManager.tsx": {
@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "lib/api.ts": {
-    "mtime": 1796755561.4161744,
-    "seen": 1796755938.0986586,
-    "ast_hash": "70db56c1fb8bf166634830f58bfd4959",
+    "mtime": 1796908822.8521905,
+    "seen": 1797700535.453998,
+    "ast_hash": "7bab4b7c52c59004c88b2975a32fb01c",
     "semantic_hash": ""
   },
   "lib/auth.tsx": {
@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "shared/types.ts": {
-    "mtime": 1796755527.6733575,
-    "seen": 1796755938.0987356,
-    "ast_hash": "aa3969ae20b4e95c6a24936dbb3aba65",
+    "mtime": 1796904172.388504,
+    "seen": 1797700535.4552126,
+    "ast_hash": "6f2fa9a71470e6a2df1329cca7ed8c98",
     "semantic_hash": ""
   },
   "tailwind.config.ts": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "worker/src/index.ts": {
-    "mtime": 1796755553.4670124,
-    "seen": 1796755938.09875,
-    "ast_hash": "fcd81bad9059623075e9854a7b4b41ec",
+    "mtime": 1796943128.6179,
+    "seen": 1797700535.4552503,
+    "ast_hash": "b0be8f32707d88d865ef660368a4f041",
     "semantic_hash": ""
   },
   "worker/tsconfig.json": {
@@ -156,21 +156,21 @@
     "semantic_hash": ""
   },
   "app/globals.css": {
-    "mtime": 1796752583.0790305,
-    "seen": 1796752700.9264646,
-    "ast_hash": "249efdb57ff674d0077e5b8ddfd82494",
+    "mtime": 1796854823.659146,
+    "seen": 1796855948.7319214,
+    "ast_hash": "ac2d95ada12ba7743e500dcb1ce9089b",
     "semantic_hash": ""
   },
   "components/LiveTwinPanel.tsx": {
-    "mtime": 1796752590.2215364,
-    "seen": 1796752700.9265125,
-    "ast_hash": "bb410de07776a9ce097e226aa63c65a4",
+    "mtime": 1796822255.299289,
+    "seen": 1796822541.4434292,
+    "ast_hash": "7d25aa6d1b86bc9f4cb996e77a8ced0f",
     "semantic_hash": ""
   },
   "components/LiveTwinProModal.tsx": {
-    "mtime": 1796753188.236763,
-    "seen": 1796753245.3160312,
-    "ast_hash": "b03ca654ec21ed51c7cc1b1f0300e93f",
+    "mtime": 1796822290.7742171,
+    "seen": 1796822541.443434,
+    "ast_hash": "2047c724def0d0ebe02c55874fb960b4",
     "semantic_hash": ""
   },
   "components/Onboarding.tsx": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "lib/useLiveTwinPreview.ts": {
-    "mtime": 1796742383.9996562,
-    "seen": 1796743130.236004,
-    "ast_hash": "41cebb142d79b0ca70d0c18e18739a64",
+    "mtime": 1796822244.711517,
+    "seen": 1796822541.443637,
+    "ast_hash": "6b474f56fadfbf5abf9a5c9921e50e1b",
     "semantic_hash": ""
   },
   "lib/useLiveTwinTelemetry.ts": {
@@ -258,9 +258,9 @@
     "semantic_hash": ""
   },
   "lib/useSolidMapsPro.ts": {
-    "mtime": 1796747523.2401533,
-    "seen": 1796749646.8917289,
-    "ast_hash": "820fc3a976c006b5395194e6b62a7677",
+    "mtime": 1796908847.6653469,
+    "seen": 1797700535.454091,
+    "ast_hash": "05711cac2052221cac436001d12d3d3a",
     "semantic_hash": ""
   },
   "play/twa/app/build.gradle": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "PRODUCT_STATUS.md": {
-    "mtime": 1792974385.3924289,
-    "seen": 1796743130.23611,
-    "ast_hash": "9b77ed0891714056e269ed1105ca63d5",
+    "mtime": 1796829233.9738421,
+    "seen": 1796841089.407706,
+    "ast_hash": "9d32dd208fe371c23fb1100580680be8",
     "semantic_hash": ""
   },
   "docs/domain-audit.md": {
@@ -396,9 +396,9 @@
     "semantic_hash": ""
   },
   "docs/ui-upgrade.md": {
-    "mtime": 1792974368.6173549,
-    "seen": 1796743130.2361417,
-    "ast_hash": "bac7869d29741e9ab9dfaf39779a2a2c",
+    "mtime": 1796840567.8527074,
+    "seen": 1796841089.4077876,
+    "ast_hash": "89cea6ed69ce86c6aed05181b78705a7",
     "semantic_hash": ""
   },
   "infra/valhalla/README.md": {
@@ -408,15 +408,15 @@
     "semantic_hash": ""
   },
   "play/LISTING.md": {
-    "mtime": 1796742274.6100166,
-    "seen": 1796743130.2361486,
-    "ast_hash": "74c4bac3168dc0104a546e483691410b",
+    "mtime": 1796852428.1678684,
+    "seen": 1796855948.732187,
+    "ast_hash": "88eb7bb0f01bde4a917b38ea7613cfff",
     "semantic_hash": ""
   },
   "play/RUNBOOK.md": {
-    "mtime": 1796682147.3633249,
-    "seen": 1796743130.2361517,
-    "ast_hash": "b962f1149ef02ffded8a6c037985bceb",
+    "mtime": 1796857756.3675983,
+    "seen": 1797700535.4553578,
+    "ast_hash": "124bf9946262d1a29e2e416717913258",
     "semantic_hash": ""
   },
   "play/ZCODE-HANDOVER.md": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "public/privacy.html": {
-    "mtime": 1792968575.6640055,
-    "seen": 1796743130.2361774,
-    "ast_hash": "eb65dce13d4cfb3f1e967f89f37c87e8",
+    "mtime": 1796854828.094877,
+    "seen": 1796855948.7322228,
+    "ast_hash": "2e63039c10c5cd11e846d512d8b73572",
     "semantic_hash": ""
   },
   "public/terms.html": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "play/console-dialog.png": {
-    "mtime": 1793058756.4153497,
-    "seen": 1796743130.2361877,
-    "ast_hash": "03a95eb7ae63fbc3f78227b4e40c81cb",
+    "mtime": 1796853895.9617448,
+    "seen": 1796855948.732396,
+    "ast_hash": "83109aba67ad76dc105da459ebc3a42a",
     "semantic_hash": ""
   },
   "play/console-state.png": {
@@ -492,9 +492,9 @@
     "semantic_hash": ""
   },
   "play/feature-graphic-1024x500.png": {
-    "mtime": 1792981359.04,
-    "seen": 1796743130.2361946,
-    "ast_hash": "3cb3443f44dbc10f73c5ac48c626662c",
+    "mtime": 1796820930.108755,
+    "seen": 1796821381.7528553,
+    "ast_hash": "3464a05bba37941dae77d44004069971",
     "semantic_hash": ""
   },
   "play/map-issue.png": {
@@ -525,24 +525,6 @@
     "mtime": 1793043718.3851392,
     "seen": 1796743130.23622,
     "ast_hash": "f773685f15cec70f602442c5ac124f6c",
-    "semantic_hash": ""
-  },
-  "play/screenshots/01-onboarding-1080x2160.png": {
-    "mtime": 1793044828.627,
-    "seen": 1796743130.2362232,
-    "ast_hash": "93c86e77d275545aff73bbe5ff44d02f",
-    "semantic_hash": ""
-  },
-  "play/screenshots/02-route-parking-1080x2160.png": {
-    "mtime": 1793044828.739,
-    "seen": 1796743130.2362263,
-    "ast_hash": "134569b6eb74f81d73db4caccebd8f18",
-    "semantic_hash": ""
-  },
-  "play/screenshots/03-truck-warnings-1080x2160.png": {
-    "mtime": 1793044828.861,
-    "seen": 1796743130.2362297,
-    "ast_hash": "1f6db68587f26b24b06fd8cbf40eccee",
     "semantic_hash": ""
   },
   "play/twa/app/src/main/res/drawable/splash.png": {
@@ -717,6 +699,978 @@
     "mtime": 1796755578.4898744,
     "seen": 1796755938.0986764,
     "ast_hash": "bce5ef711fc6036f6ae9eb49b896001c",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg-build.mjs": {
+    "mtime": 1796820696.378186,
+    "seen": 1796821381.7524362,
+    "ast_hash": "44db47961f74b663904fc59c30813a00",
+    "semantic_hash": ""
+  },
+  "play/_gen/gen.mjs": {
+    "mtime": 1796818465.0319107,
+    "seen": 1796821381.7524393,
+    "ast_hash": "3dc78758ee9e52446f24bd07c5d737cb",
+    "semantic_hash": ""
+  },
+  "play/_gen/gen2.mjs": {
+    "mtime": 1796818923.9591942,
+    "seen": 1796821381.7524421,
+    "ast_hash": "d3176107dabf236c129d006490075be3",
+    "semantic_hash": ""
+  },
+  "play/_gen/gen3.mjs": {
+    "mtime": 1796819599.5345957,
+    "seen": 1796821381.7524447,
+    "ast_hash": "a81aff3f765ab749c570eb19f58c9487",
+    "semantic_hash": ""
+  },
+  "play/_gen/gen4.mjs": {
+    "mtime": 1796819962.435376,
+    "seen": 1796821381.752447,
+    "ast_hash": "98bfad261f72e9b4f53f3a2a0f5ba635",
+    "semantic_hash": ""
+  },
+  "play/_gen/gen5.mjs": {
+    "mtime": 1796820708.5795262,
+    "seen": 1796821381.752449,
+    "ast_hash": "1d70af560dc1dfc144544bc21a8752e3",
+    "semantic_hash": ""
+  },
+  "play/reel/assemble.mjs": {
+    "mtime": 1796759598.756272,
+    "seen": 1796821381.7524514,
+    "ast_hash": "1994e952996da25affcba685f4bc6b01",
+    "semantic_hash": ""
+  },
+  "play/reel/gen.mjs": {
+    "mtime": 1796759343.1562726,
+    "seen": 1796821381.7524533,
+    "ast_hash": "66acaa7d78cb3215a1f7bd1033052ec6",
+    "semantic_hash": ""
+  },
+  "play/reel/jobs.json": {
+    "mtime": 1796759364.1964464,
+    "seen": 1796821381.7524555,
+    "ast_hash": "cb0b7a88e03372b5e789aaffcfacccb0",
+    "semantic_hash": ""
+  },
+  "play/reel/vo.mjs": {
+    "mtime": 1796760148.6590157,
+    "seen": 1796821381.7524576,
+    "ast_hash": "0fdf6ad787e4f8ed71d8fc81ceaa75e5",
+    "semantic_hash": ""
+  },
+  "play/reel/vo_full.mjs": {
+    "mtime": 1796760276.6085877,
+    "seen": 1796821381.7524598,
+    "ast_hash": "e64bfdabfec9eb7996168a3750795bfc",
+    "semantic_hash": ""
+  },
+  "play/IMAGE-PROMPTS.md": {
+    "mtime": 1796852472.1934595,
+    "seen": 1796855948.7321851,
+    "ast_hash": "5f4d60e7eaee2955e59443e9b8dc298b",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/02b-live-pulse-brand.txt": {
+    "mtime": 1796759861.363819,
+    "seen": 1796821381.752622,
+    "ast_hash": "e5dce9de4ddf7524e556bb0b971520d6",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/02b-live-pulse-l1.txt": {
+    "mtime": 1796759861.358817,
+    "seen": 1796821381.7526243,
+    "ast_hash": "c94da03537882087040e5ed2035a850b",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/02b-live-pulse-l2.txt": {
+    "mtime": 1796759861.3598201,
+    "seen": 1796821381.7526267,
+    "ast_hash": "b2901ba568a327fe54489b93b27b40c4",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/02b-live-pulse-sub.txt": {
+    "mtime": 1796759861.362817,
+    "seen": 1796821381.7526295,
+    "ast_hash": "b6dc5a452e342a8e9570794ead8a3afb",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/03b-time-travel-brand.txt": {
+    "mtime": 1796759868.0047007,
+    "seen": 1796821381.752632,
+    "ast_hash": "e5dce9de4ddf7524e556bb0b971520d6",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/03b-time-travel-l1.txt": {
+    "mtime": 1796759867.9971373,
+    "seen": 1796821381.752634,
+    "ast_hash": "4c5a5be9875eebca50321526cf908488",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/03b-time-travel-l2.txt": {
+    "mtime": 1796759867.9988916,
+    "seen": 1796821381.7526364,
+    "ast_hash": "1559feb21160c35da808e791932453b9",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/03b-time-travel-sub.txt": {
+    "mtime": 1796759868.002134,
+    "seen": 1796821381.7526388,
+    "ast_hash": "830d20a1e87a04f005f9b6a86b70629a",
+    "semantic_hash": ""
+  },
+  "play/_gen/feature-graphic-1024x500-base.png": {
+    "mtime": 1796820927.5119786,
+    "seen": 1796821381.7526474,
+    "ast_hash": "66d41e143fdb038cb82b412c973fa228",
+    "semantic_hash": ""
+  },
+  "play/_gen/feature-graphic-1024x500-t1.png": {
+    "mtime": 1796820928.9029753,
+    "seen": 1796821381.75265,
+    "ast_hash": "c42b65eb0ccff0691cd1d87030df2be8",
+    "semantic_hash": ""
+  },
+  "play/_gen/feature-graphic-1024x500-t2.png": {
+    "mtime": 1796820929.3005166,
+    "seen": 1796821381.752652,
+    "ast_hash": "ac6be83a9b2ff278a4dc65fd0d2b0a7b",
+    "semantic_hash": ""
+  },
+  "play/_gen/feature-graphic-1024x500-t3.png": {
+    "mtime": 1796820929.6811461,
+    "seen": 1796821381.752655,
+    "ast_hash": "c138435cd62e99cb387e5cb56708e444",
+    "semantic_hash": ""
+  },
+  "play/_gen/feature-graphic-1024x500.flat.png": {
+    "mtime": 1792981359.04,
+    "seen": 1796821381.7526574,
+    "ast_hash": "3cb3443f44dbc10f73c5ac48c626662c",
+    "semantic_hash": ""
+  },
+  "play/_gen/feature-graphic-1024x500.png": {
+    "mtime": 1796820930.108755,
+    "seen": 1796821381.7526603,
+    "ast_hash": "3464a05bba37941dae77d44004069971",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg-maskg.png": {
+    "mtime": 1796820928.311658,
+    "seen": 1796821381.7526624,
+    "ast_hash": "c4632ccccfe37a5ae7490f76f02f99fb",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg-nano.png": {
+    "mtime": 1796818580.9218018,
+    "seen": 1796821381.752665,
+    "ast_hash": "7db180f49d7f01fc420f4a450db5bb23",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg-scrim.png": {
+    "mtime": 1796820927.6468837,
+    "seen": 1796821381.7526674,
+    "ast_hash": "3050f8525a859c5264f8f50e591ea578",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg-seedream.png": {
+    "mtime": 1796818575.1355474,
+    "seen": 1796821381.7526698,
+    "ast_hash": "54a387a1651ddff136547ee27281aea1",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg-text.png": {
+    "mtime": 1796820928.214826,
+    "seen": 1796821381.7526717,
+    "ast_hash": "08b1798aaed7e4eab28c70f21c39139d",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg-tile.png": {
+    "mtime": 1796820928.38366,
+    "seen": 1796821381.7526746,
+    "ast_hash": "6fe85e5b8c3ac73605a2ecc84f231382",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg2-nano.png": {
+    "mtime": 1796819038.110259,
+    "seen": 1796821381.752677,
+    "ast_hash": "cb50c80fa7ec671e607d6886e394a1d3",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg2-seedream.png": {
+    "mtime": 1796819032.2930315,
+    "seen": 1796821381.7526793,
+    "ast_hash": "b6865152d498771c507f557cd6c7e69f",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg3-nano169.png": {
+    "mtime": 1796819649.5833788,
+    "seen": 1796821381.7526815,
+    "ast_hash": "ec1c865f48d96559702ead0dbddd3d9a",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg3-seedream.png": {
+    "mtime": 1796819680.7829945,
+    "seen": 1796821381.7526844,
+    "ast_hash": "3899ab1b6bf29e39833d60ce000251ba",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg4-nano169.png": {
+    "mtime": 1796820123.8480597,
+    "seen": 1796821381.7526867,
+    "ast_hash": "7c1fd762bc1e6fef1b6f87ef3b7d37cc",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg4-seedream.png": {
+    "mtime": 1796820128.3202536,
+    "seen": 1796821381.7526894,
+    "ast_hash": "be0c34e1f83abd34353fe65ffd40505e",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg5-nanoA.png": {
+    "mtime": 1796820766.92477,
+    "seen": 1796821381.7526922,
+    "ast_hash": "21dc45bf1cdad514a78d54df211e5f73",
+    "semantic_hash": ""
+  },
+  "play/_gen/fg5-nanoB.png": {
+    "mtime": 1796820785.4272325,
+    "seen": 1796821381.7526946,
+    "ast_hash": "935d74300285a6d7775e971b28a47556",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-nano-base.png": {
+    "mtime": 1796819687.79768,
+    "seen": 1796821381.7526965,
+    "ast_hash": "cac16418ff589a50df358e1ddb0cc679",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-nano-t1.png": {
+    "mtime": 1796819690.7098968,
+    "seen": 1796821381.7526991,
+    "ast_hash": "45ab92f3f82ec13321e363f75d6d761a",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-nano-t2.png": {
+    "mtime": 1796819691.337212,
+    "seen": 1796821381.7527013,
+    "ast_hash": "9a5ab20cc6bcc41d00c90458a4bb9db0",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-nano-t3.png": {
+    "mtime": 1796819691.872934,
+    "seen": 1796821381.7527034,
+    "ast_hash": "e6a54a733a8eaa9d78d4dbfcf01bde06",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-nano.png": {
+    "mtime": 1796819692.4686775,
+    "seen": 1796821381.7527053,
+    "ast_hash": "caa2b0e9dc691136cbd674e4e77e7d61",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-seedream-base.png": {
+    "mtime": 1796819693.9216065,
+    "seen": 1796821381.7527075,
+    "ast_hash": "93efa8494692102234e38a7c0a240cef",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-seedream-t1.png": {
+    "mtime": 1796819697.0508525,
+    "seen": 1796821381.7527094,
+    "ast_hash": "09783fd1dcb39b8a2024a40f9d03daa5",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-seedream-t2.png": {
+    "mtime": 1796819697.704857,
+    "seen": 1796821381.7527118,
+    "ast_hash": "fc0668c261f30ffe7a50c3e5a93d2bcf",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-seedream-t3.png": {
+    "mtime": 1796819698.3582714,
+    "seen": 1796821381.752714,
+    "ast_hash": "1a15744bb110bb9fcdd70f2f547765c0",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-low-seedream.png": {
+    "mtime": 1796819699.022815,
+    "seen": 1796821381.752716,
+    "ast_hash": "ecca137024e9e181c35b64fe1691e4b5",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-nano-base.png": {
+    "mtime": 1796818599.8226247,
+    "seen": 1796821381.7527184,
+    "ast_hash": "e4d23d5d7a518f397ec7a0f167784709",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-nano-t1.png": {
+    "mtime": 1796818601.4668403,
+    "seen": 1796821381.7527306,
+    "ast_hash": "9f487433a030b67579b60997389d8841",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-nano-t2.png": {
+    "mtime": 1796818601.7636244,
+    "seen": 1796821381.752733,
+    "ast_hash": "7442f3a70a25eda6f7e7788e29aabdc7",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-nano-t3.png": {
+    "mtime": 1796818602.0503585,
+    "seen": 1796821381.7527351,
+    "ast_hash": "45d6e4ce2ed4474a5ce49c46ddd4764a",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-nano.png": {
+    "mtime": 1796818602.3330784,
+    "seen": 1796821381.7527375,
+    "ast_hash": "17ee1ed317c8f953fc04b9913b1e46bc",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-nano-base.png": {
+    "mtime": 1796819052.7763836,
+    "seen": 1796821381.7527397,
+    "ast_hash": "6fb7bdb86d44f13ed3621ac9779f9fa3",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-nano-t1.png": {
+    "mtime": 1796819055.9431398,
+    "seen": 1796821381.7527418,
+    "ast_hash": "44dbfe3635c05f1a22ac7590b7a65cce",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-nano-t2.png": {
+    "mtime": 1796819056.5674164,
+    "seen": 1796821381.7527444,
+    "ast_hash": "b973921daf6091604b3c7d7782b26ad9",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-nano-t3.png": {
+    "mtime": 1796819057.278782,
+    "seen": 1796821381.7527466,
+    "ast_hash": "ee662e44119f47d665d8dc0937b3a095",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-nano.png": {
+    "mtime": 1796819057.8320813,
+    "seen": 1796821381.7527485,
+    "ast_hash": "a599f0177aae6e7a51ebfe293bbe6b26",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-seedream-base.png": {
+    "mtime": 1796819046.2248645,
+    "seen": 1796821381.7527506,
+    "ast_hash": "001d7afe6f3d0a19e64189518f75cdc6",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-seedream-t1.png": {
+    "mtime": 1796819049.3428938,
+    "seen": 1796821381.7527528,
+    "ast_hash": "ba9ad00c7a16bda8caffbaaa92b26d06",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-seedream-t2.png": {
+    "mtime": 1796819050.057738,
+    "seen": 1796821381.752755,
+    "ast_hash": "36fb1c24e5832ae7ecb05efe64ad5c76",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-seedream-t3.png": {
+    "mtime": 1796819050.720997,
+    "seen": 1796821381.7527573,
+    "ast_hash": "438208d22653830ba24698f79f5e7edb",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-pin-seedream.png": {
+    "mtime": 1796819051.3257694,
+    "seen": 1796821381.7527592,
+    "ast_hash": "baab8a0dc6a831c49b087665f5b66888",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-scrimtest-base.png": {
+    "mtime": 1796820726.8702166,
+    "seen": 1796821381.7527616,
+    "ast_hash": "53d053e80d21ee46320c7348a8c56b19",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-scrimtest-t1.png": {
+    "mtime": 1796820728.7811084,
+    "seen": 1796821381.7527642,
+    "ast_hash": "ab2a75dbc6660ceb81fd916249de4f86",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-scrimtest-t2.png": {
+    "mtime": 1796820729.454826,
+    "seen": 1796821381.7527661,
+    "ast_hash": "257a00c248d51b4b38ff8595a7c7daa5",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-scrimtest-t3.png": {
+    "mtime": 1796820730.2664857,
+    "seen": 1796821381.752768,
+    "ast_hash": "55721142506fd042591c638eb9a59753",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-scrimtest.png": {
+    "mtime": 1796820731.0198717,
+    "seen": 1796821381.7527702,
+    "ast_hash": "b291b1d26d92d80c219bbde0fedf6f71",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-seedream-base.png": {
+    "mtime": 1796818596.0173829,
+    "seen": 1796821381.7527726,
+    "ast_hash": "7ae8c35c0986f148e05406a2f0a6dd93",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-seedream-t1.png": {
+    "mtime": 1796818598.0853002,
+    "seen": 1796821381.7527752,
+    "ast_hash": "2dd31280e945b17e216fc012c67c13ce",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-seedream-t2.png": {
+    "mtime": 1796818598.4002523,
+    "seen": 1796821381.752777,
+    "ast_hash": "7f1cba7e23fe9a9d1c3d47a32a4bd173",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-seedream-t3.png": {
+    "mtime": 1796818598.8171635,
+    "seen": 1796821381.7527797,
+    "ast_hash": "a101827a8e0d43dca4b47222ff86e883",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-seedream.png": {
+    "mtime": 1796818599.1258333,
+    "seen": 1796821381.752782,
+    "ast_hash": "59df093435b847920237f1ffaac4075a",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-nano-base.png": {
+    "mtime": 1796820378.3720124,
+    "seen": 1796821381.7527847,
+    "ast_hash": "2fe1847a1e4eafd55251a2505dd58a53",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-nano-t1.png": {
+    "mtime": 1796820380.928863,
+    "seen": 1796821381.7527866,
+    "ast_hash": "e686c786e661685bb94fb8b2f84171e5",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-nano-t2.png": {
+    "mtime": 1796820381.3375595,
+    "seen": 1796821381.7527893,
+    "ast_hash": "a660c5a95ebc5ffd4e2c9d1fb46be4df",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-nano-t3.png": {
+    "mtime": 1796820381.6566145,
+    "seen": 1796821381.752792,
+    "ast_hash": "b3bdd44969a6e10d384417495cc3554c",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-nano.png": {
+    "mtime": 1796820381.9464068,
+    "seen": 1796821381.752794,
+    "ast_hash": "0286b68727e944f4b579b7b99f631c1b",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-seedream-base.png": {
+    "mtime": 1796820142.869871,
+    "seen": 1796821381.7527964,
+    "ast_hash": "be487681a9038c674d47120570d6c463",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-seedream-t1.png": {
+    "mtime": 1796820146.225596,
+    "seen": 1796821381.752799,
+    "ast_hash": "c9940ddb2e6e225f47b8011c5e4db1c7",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-seedream-t2.png": {
+    "mtime": 1796820146.892311,
+    "seen": 1796821381.7528012,
+    "ast_hash": "253d8952ad47c761e2df9f1c849ca5e5",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-seedream-t3.png": {
+    "mtime": 1796820147.5670578,
+    "seen": 1796821381.7528036,
+    "ast_hash": "047330f5054b04b3288478f57eab918f",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-up-seedream.png": {
+    "mtime": 1796820148.1847486,
+    "seen": 1796821381.752806,
+    "ast_hash": "e1aaa2b2e0897b34946746a747261c5a",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5A-base.png": {
+    "mtime": 1796820792.9125516,
+    "seen": 1796821381.752808,
+    "ast_hash": "3dbd36b0685c8b976cf3ea5791408774",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5A-t1.png": {
+    "mtime": 1796820794.9981751,
+    "seen": 1796821381.7528105,
+    "ast_hash": "0ed86a24df5c1bdb601518ba43abcf35",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5A-t2.png": {
+    "mtime": 1796820795.700503,
+    "seen": 1796821381.7528129,
+    "ast_hash": "acba217165f8e64bf14f96a1edbba440",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5A-t3.png": {
+    "mtime": 1796820796.4785976,
+    "seen": 1796821381.752815,
+    "ast_hash": "1d4345df4a4b372dfc781aa1141e55f3",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5A.png": {
+    "mtime": 1796820797.1389036,
+    "seen": 1796821381.7528176,
+    "ast_hash": "fb03180f9d1289593021bb703efda1f9",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5B-base.png": {
+    "mtime": 1796820798.4019227,
+    "seen": 1796821381.7528198,
+    "ast_hash": "d6459cb97e77a79a699bf2e4124e0575",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5B-t1.png": {
+    "mtime": 1796820800.0891056,
+    "seen": 1796821381.752822,
+    "ast_hash": "8d807c0b3d919762f927ec616cbd012f",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5B-t2.png": {
+    "mtime": 1796820801.0209596,
+    "seen": 1796821381.7528243,
+    "ast_hash": "196a08cc7400474a9a4e211e5e50a392",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5B-t3.png": {
+    "mtime": 1796820801.6716366,
+    "seen": 1796821381.7528267,
+    "ast_hash": "f0192ddd9f2bfd79970e53aed6dbc361",
+    "semantic_hash": ""
+  },
+  "play/_gen/review-v5B.png": {
+    "mtime": 1796820802.4388921,
+    "seen": 1796821381.7528286,
+    "ast_hash": "3464a05bba37941dae77d44004069971",
+    "semantic_hash": ""
+  },
+  "play/_gen/t1.png": {
+    "mtime": 1796820927.8148487,
+    "seen": 1796821381.7528312,
+    "ast_hash": "74be1299a9a44212bf078a95152d155b",
+    "semantic_hash": ""
+  },
+  "play/_gen/t2.png": {
+    "mtime": 1796820927.9856763,
+    "seen": 1796821381.7528338,
+    "ast_hash": "e727a4a6ff5ebe891d3ef34ebc9512f8",
+    "semantic_hash": ""
+  },
+  "play/_gen/t3.png": {
+    "mtime": 1796820928.0554118,
+    "seen": 1796821381.7528365,
+    "ast_hash": "48801cb21b1ff9615b1d4295013e3d9a",
+    "semantic_hash": ""
+  },
+  "play/_gen/trule.png": {
+    "mtime": 1796820928.1326363,
+    "seen": 1796821381.7528384,
+    "ast_hash": "dd19f65bb8a8ddffaf22329ae9b1532b",
+    "semantic_hash": ""
+  },
+  "play/_gen/w1.png": {
+    "mtime": 1796820927.6943102,
+    "seen": 1796821381.752841,
+    "ast_hash": "a97eed6a517c35e9e0cb98c8eb8109e3",
+    "semantic_hash": ""
+  },
+  "play/_gen/w2.png": {
+    "mtime": 1796820927.7573419,
+    "seen": 1796821381.752843,
+    "ast_hash": "b86389cf037ff1b4cc7de65cc96c4b2d",
+    "semantic_hash": ""
+  },
+  "play/reel/contact.png": {
+    "mtime": 1796759928.9770453,
+    "seen": 1796821381.7528608,
+    "ast_hash": "017f069a7edc149550efc9224a722677",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/01-onboarding.mp4": {
+    "mtime": 1796759728.5846562,
+    "seen": 1796821381.752941,
+    "ast_hash": "08c920852d0b2aa01fde553a8be8a54a",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/02-route-parking.mp4": {
+    "mtime": 1796759846.357619,
+    "seen": 1796821381.7529435,
+    "ast_hash": "2fa95fff29adc24fe4b51ea7ea3ed401",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/02b-live-pulse.mp4": {
+    "mtime": 1796759867.6686134,
+    "seen": 1796821381.752946,
+    "ast_hash": "e5f1e846d4b93b38c090829b9708fedd",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/03-truck-warnings.mp4": {
+    "mtime": 1796759848.3410373,
+    "seen": 1796821381.7529483,
+    "ast_hash": "ac1f822c5c031a5fd100ca7c85e2f1e7",
+    "semantic_hash": ""
+  },
+  "play/reel/clips/03b-time-travel.mp4": {
+    "mtime": 1796759873.108032,
+    "seen": 1796821381.7529502,
+    "ast_hash": "7b19b87e0e1d82be1ce773d5aac2f6be",
+    "semantic_hash": ""
+  },
+  "play/reel/solidmaps-reel-30s-9x16-vo.mp4": {
+    "mtime": 1796760295.116042,
+    "seen": 1796821381.752953,
+    "ast_hash": "6f199e8ff143c4c2b1c605f897b2c853",
+    "semantic_hash": ""
+  },
+  "play/reel/solidmaps-reel-30s-9x16.mp4": {
+    "mtime": 1796759910.6247807,
+    "seen": 1796821381.7529552,
+    "ast_hash": "0ee2ef6721f7af9fbf090392fa79d92a",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/A-daniel.mp3": {
+    "mtime": 1796760158.0701284,
+    "seen": 1796821381.752957,
+    "ast_hash": "6de990a3f42beff25a9c1c0339b39d92",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/B-george.mp3": {
+    "mtime": 1796760159.0461051,
+    "seen": 1796821381.7529595,
+    "ast_hash": "c22c31b70a7ce60f239a465a83cf06b2",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/C-alice.mp3": {
+    "mtime": 1796760160.0202377,
+    "seen": 1796821381.7529614,
+    "ast_hash": "41b0348896d9f417710c6bc90bff1d3a",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/D-minimax-narrator.mp3": {
+    "mtime": 1796760165.2528183,
+    "seen": 1796821381.7529635,
+    "ast_hash": "1021c45bbf56c0a7f5e8084ec0483717",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/line1.mp3": {
+    "mtime": 1796760289.0733864,
+    "seen": 1796821381.752966,
+    "ast_hash": "2805d1220fdb49ad85d365cf10e407b5",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/line2.mp3": {
+    "mtime": 1796760290.1466448,
+    "seen": 1796821381.752968,
+    "ast_hash": "b67f74cca1bcb1b22b002d1696e813cb",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/line3.mp3": {
+    "mtime": 1796760291.1593413,
+    "seen": 1796821381.7529707,
+    "ast_hash": "5509e3c8fc2357f6fe985749fd9719b3",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/line4.mp3": {
+    "mtime": 1796760292.2347505,
+    "seen": 1796821381.752973,
+    "ast_hash": "c1be626b28d47481513c8bb37dcc68d5",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/line5.mp3": {
+    "mtime": 1796760292.72876,
+    "seen": 1796821381.752976,
+    "ast_hash": "6945ec62613f0e2e3a2a37eb33062d40",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/vo-30s.wav": {
+    "mtime": 1796760293.566622,
+    "seen": 1796821381.7529783,
+    "ast_hash": "badd83d1ebef40d3233fdb10093a75d8",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/work/seg1.wav": {
+    "mtime": 1796760292.915835,
+    "seen": 1796821381.752981,
+    "ast_hash": "eb6309c7a899b9a3e35d3509d441a113",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/work/seg2.wav": {
+    "mtime": 1796760293.0268755,
+    "seen": 1796821381.7529838,
+    "ast_hash": "fb111142f09a0f38b41d72cbc9c596d6",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/work/seg3.wav": {
+    "mtime": 1796760293.102146,
+    "seen": 1796821381.752986,
+    "ast_hash": "493e0c81dbbe3a92aa48766d988f1e27",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/work/seg4.wav": {
+    "mtime": 1796760293.1743076,
+    "seen": 1796821381.7529883,
+    "ast_hash": "6bcddf69b48a73e2209b8b982b2bbce6",
+    "semantic_hash": ""
+  },
+  "play/reel/vo/work/seg5.wav": {
+    "mtime": 1796760293.2470007,
+    "seen": 1796821381.7529907,
+    "ast_hash": "4056c7d4db57460fb0273af1e1c92f3d",
+    "semantic_hash": ""
+  },
+  "play/_gen/_devpose.mjs": {
+    "mtime": 1796848033.0690205,
+    "seen": 1796855948.7320652,
+    "ast_hash": "9603d411e68b581c34cb5536e171c666",
+    "semantic_hash": ""
+  },
+  "play/_gen/_live60.mjs": {
+    "mtime": 1796847844.9142687,
+    "seen": 1796855948.732068,
+    "ast_hash": "542a43d2ea9714cbd04bc91a37da1c4c",
+    "semantic_hash": ""
+  },
+  "play/_gen/_livepose.mjs": {
+    "mtime": 1796850129.618574,
+    "seen": 1796855948.7320704,
+    "ast_hash": "3ff2876616d3dae4c3d0669f107f10ae",
+    "semantic_hash": ""
+  },
+  "play/_gen/_pose-test.mjs": {
+    "mtime": 1796847093.29381,
+    "seen": 1796855948.732073,
+    "ast_hash": "d82c919af90d80f8758d7bd70bde430e",
+    "semantic_hash": ""
+  },
+  "play/_gen/_probe3.mjs": {
+    "mtime": 1796848508.9738886,
+    "seen": 1796855948.7320745,
+    "ast_hash": "7afaaf1640ae3e58bc0a0c10396fb1f6",
+    "semantic_hash": ""
+  },
+  "play/_gen/_projtest.mjs": {
+    "mtime": 1796848217.1444936,
+    "seen": 1796855948.7320764,
+    "ast_hash": "c612236ee9aca28f7b1ee8d76763f9bb",
+    "semantic_hash": ""
+  },
+  "play/_gen/_routeprobe.mjs": {
+    "mtime": 1796851614.4439971,
+    "seen": 1796855948.732078,
+    "ast_hash": "6f2497e41345de97218153f024ffdebe",
+    "semantic_hash": ""
+  },
+  "play/_gen/_state-probe.mjs": {
+    "mtime": 1796847338.9849846,
+    "seen": 1796855948.73208,
+    "ast_hash": "cfb39a55641af32c42363da3c3769a51",
+    "semantic_hash": ""
+  },
+  "play/_gen/frame-shots.mjs": {
+    "mtime": 1796850605.8447587,
+    "seen": 1796855948.7320845,
+    "ast_hash": "763e1205344bd0f383c843af891d3c20",
+    "semantic_hash": ""
+  },
+  "play/_gen/shot-capture.mjs": {
+    "mtime": 1796844431.2793877,
+    "seen": 1796855948.732098,
+    "ast_hash": "e2221620f9dbfa534d1989a2c2cd1b26",
+    "semantic_hash": ""
+  },
+  "play/_gen/shot-capture6.mjs": {
+    "mtime": 1796851818.1586711,
+    "seen": 1796855948.7320998,
+    "ast_hash": "c9fa72f340aef634db1ad5beceb8b2f9",
+    "semantic_hash": ""
+  },
+  "play/_gen/shot-probe.mjs": {
+    "mtime": 1796843810.7767074,
+    "seen": 1796855948.732102,
+    "ast_hash": "5fc9bfd7e77995dda6dc8cfeb611494a",
+    "semantic_hash": ""
+  },
+  "play/_gen/shot-recon.mjs": {
+    "mtime": 1796843368.6830406,
+    "seen": 1796855948.7321038,
+    "ast_hash": "29359cdad7bb84969d5a3d219d93e9b9",
+    "semantic_hash": ""
+  },
+  "play/after-save.png": {
+    "mtime": 1796854334.6159692,
+    "seen": 1796855948.732385,
+    "ast_hash": "a1db688f46f90fe26f1815e7ab743b90",
+    "semantic_hash": ""
+  },
+  "play/clip-icon.png": {
+    "mtime": 1796854081.936599,
+    "seen": 1796855948.7323868,
+    "ast_hash": "2b982d0fb058a5daac7d6af6d4533674",
+    "semantic_hash": ""
+  },
+  "play/clip-icon2.png": {
+    "mtime": 1796854173.7783399,
+    "seen": 1796855948.7323885,
+    "ast_hash": "ee2efbdb70d3c9c3fae201442747f9f9",
+    "semantic_hash": ""
+  },
+  "play/clip-review.png": {
+    "mtime": 1796854261.1871698,
+    "seen": 1796855948.7323904,
+    "ast_hash": "34ba9263e34b4c66c44b4a924d863513",
+    "semantic_hash": ""
+  },
+  "play/console-clip.png": {
+    "mtime": 1796854050.2654822,
+    "seen": 1796855948.7323916,
+    "ast_hash": "2415114345ebc8480d7ec294d395e8a5",
+    "semantic_hash": ""
+  },
+  "play/publishing-overview.png": {
+    "mtime": 1796854478.9022348,
+    "seen": 1796855948.732404,
+    "ast_hash": "f3d968f9963e6602819fbd2714278459",
+    "semantic_hash": ""
+  },
+  "play/screenshots/01-hero-3d-uk-twin-1080x2160.png": {
+    "mtime": 1796851966.4830587,
+    "seen": 1796855948.732417,
+    "ast_hash": "76556ef8e6c3e5783ab87376b62d938d",
+    "semantic_hash": ""
+  },
+  "play/screenshots/02-plan-route-go-1080x2160.png": {
+    "mtime": 1796852002.1827502,
+    "seen": 1796855948.732419,
+    "ast_hash": "e248f1bf3b0ac74d36b399bb4892625c",
+    "semantic_hash": ""
+  },
+  "play/screenshots/03-satnav-guidance-1080x2160.png": {
+    "mtime": 1796852062.109087,
+    "seen": 1796855948.7324207,
+    "ast_hash": "e77fdb104606fa1c4bb47c0b3502d6a7",
+    "semantic_hash": ""
+  },
+  "play/screenshots/04-plus-codes-1080x2160.png": {
+    "mtime": 1796852097.165956,
+    "seen": 1796855948.7324224,
+    "ast_hash": "bcfc5956b6645e323c7daf048f008a47",
+    "semantic_hash": ""
+  },
+  "play/screenshots/05-live-telemetry-1080x2160.png": {
+    "mtime": 1796852260.1098397,
+    "seen": 1796855948.7324243,
+    "ast_hash": "d17295ff09b48b7c82c0cdfc4b93d8f6",
+    "semantic_hash": ""
+  },
+  "play/screenshots/06-time-travel-48h-1080x2160.png": {
+    "mtime": 1796852302.9352694,
+    "seen": 1796855948.7324257,
+    "ast_hash": "702e45a27415616cb390c7de32902bfb",
+    "semantic_hash": ""
+  },
+  "play/screenshots/framed/01-hero-3d-uk-twin-1080x2160.png": {
+    "mtime": 1796852393.838,
+    "seen": 1796855948.7324278,
+    "ast_hash": "f29c3cde9031dad572b183ebd0a3460b",
+    "semantic_hash": ""
+  },
+  "play/screenshots/framed/02-plan-route-go-1080x2160.png": {
+    "mtime": 1796852394.82,
+    "seen": 1796855948.7324295,
+    "ast_hash": "683d84814be8ddc79991c84f42e577b2",
+    "semantic_hash": ""
+  },
+  "play/screenshots/framed/03-satnav-guidance-1080x2160.png": {
+    "mtime": 1796852395.807,
+    "seen": 1796855948.7324312,
+    "ast_hash": "eb39fbb526bc71576d26f464be9eeaef",
+    "semantic_hash": ""
+  },
+  "play/screenshots/framed/04-plus-codes-1080x2160.png": {
+    "mtime": 1796852396.778,
+    "seen": 1796855948.7324328,
+    "ast_hash": "6030c8b124b0080489b822f54fbe15ab",
+    "semantic_hash": ""
+  },
+  "play/screenshots/framed/05-live-telemetry-1080x2160.png": {
+    "mtime": 1796852397.659,
+    "seen": 1796855948.7324347,
+    "ast_hash": "f25921ec708adbdc6c5bd461fa68f9b7",
+    "semantic_hash": ""
+  },
+  "play/screenshots/framed/06-time-travel-48h-1080x2160.png": {
+    "mtime": 1796852398.881,
+    "seen": 1796855948.7324364,
+    "ast_hash": "846049ea6c4e7cae2133f2499ba79278",
+    "semantic_hash": ""
+  },
+  "app/pricing/page.tsx": {
+    "mtime": 1796909094.250876,
+    "seen": 1797700535.4537628,
+    "ast_hash": "51a46ce6898384a7197ac9129fd89c1e",
+    "semantic_hash": ""
+  },
+  "components/HomePricing.tsx": {
+    "mtime": 1797698492.0597272,
+    "seen": 1797700535.453777,
+    "ast_hash": "0e4caeccc2f1f9c7f62c694982d9f33a",
+    "semantic_hash": ""
+  },
+  "components/Pricing.tsx": {
+    "mtime": 1796909073.119701,
+    "seen": 1797700535.4538076,
+    "ast_hash": "586345bed6bd7797e53edfa7c3b32162",
+    "semantic_hash": ""
+  },
+  "shared/plans.ts": {
+    "mtime": 1796904216.9765532,
+    "seen": 1797700535.4552023,
+    "ast_hash": "2c40b2aa714a2cdafe0e84f5f2f7e141",
+    "semantic_hash": ""
+  },
+  "worker/migrations/0005_plans.sql": {
+    "mtime": 1796905115.6177566,
+    "seen": 1797700535.455246,
+    "ast_hash": "919782279623ee7c6d4108e3d8c286c1",
+    "semantic_hash": ""
+  },
+  "DEPLOY.md": {
+    "mtime": 1797698554.2116003,
+    "seen": 1797700535.4552608,
+    "ast_hash": "4ee18264782c0b720aff1256421435b9",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797698559.9890735,
+    "seen": 1797700535.4552767,
+    "ast_hash": "a37388ea70b544e4329c54a40ec6ba26",
     "semantic_hash": ""
   },
   "package-lock.json": {

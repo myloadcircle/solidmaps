@@ -1,4 +1,16 @@
-export type SubscriptionTier = 'free' | 'pro';
+/**
+ * Entitlement tiers. Driver & Fleet plans gate the in-app truck routing; the API
+ * tiers gate the metered `solidmaps-api` HGV endpoints via scoped API keys.
+ * `free` is the anonymous/preview tier; `solo_lifetime` is a one-off purchase with
+ * no expiry. The legacy `'pro'` value (pre-2026 pricing) maps to `solo_pro`.
+ */
+export type SubscriptionTier =
+  | 'free'
+  | 'solo_pro'
+  | 'solo_lifetime'
+  | 'fleet'
+  | 'api_growth'
+  | 'api_scale';
 export type VehicleType = 'car' | 'van' | 'hgv' | 'motorcycle';
 export type FuelType = 'petrol' | 'diesel' | 'electric' | 'hybrid' | 'hydrogen' | 'other';
 export type Mode = 'walk' | 'transit' | 'car' | 'truck';

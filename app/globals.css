@@ -40,6 +40,13 @@ body {
   .sm-anim-fade-up, .sm-anim-pop, .sm-anim-glow, .sm-anim-nudge { animation: none; }
 }
 
+/* Web-only chrome (the sign-in form) is hidden as soon as the page runs as an installed
+   app — Android TWA or an installed PWA. Doing it in CSS means it never paints on the
+   first frame, before client-side detection runs. */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+  .hide-in-app { display: none !important; }
+}
+
 /* MapLibre control theming to match the dark shell */
 
 /* The header overlays the map (absolute top-0 z-30, ~76px tall) — push the

@@ -28,7 +28,7 @@
 ## Deployment state (2026-10-25)
 - **Worker**: `https://solidmaps-api.fbirele.workers.dev` — version `45871b5e`
 - **Frontend production**: `https://solidmaps.pages.dev` — deploy via local `next build` + `npx wrangler pages deploy out --project-name=solidmaps --branch=main` (production branch is `main`, NOT `master`; git push does NOT auto-deploy)
-- **Custom domain `solidmaps.app`**: NOT REGISTERED (NXDOMAIN via 1.1.1.1). Blocked on owner purchase (~£15/yr), then Pages → Custom domains → attach.
+- **Custom domain `solidmap.app`**: REGISTERED and LIVE — served by Pages project `solidmaps-site` (branch `main`), www attached. DNS points at `solidmaps-site`.
 
 ## Mapbox parity round 1 (2026-10-25, shipped)
 - **Engine**: maplibre-gl 4.7.1 → **6.16.0** (globe projection on style load, cooperative gesture set, WebGL2 paths)

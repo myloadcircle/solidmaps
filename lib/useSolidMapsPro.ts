@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { isPaidTier } from '@/shared/plans';
 
 /** Shown until the Worker reports the real label from its Stripe price. */
-const FALLBACK_PRICE_LABEL = '£4.99/month';
+const FALLBACK_PRICE_LABEL = '£9.99/month';
 
 export interface SolidMapsProState {
   /** True when Pro is active — from the signed-in user or a hydrated entitlement token. */
@@ -31,7 +32,7 @@ export function useSolidMapsPro(): SolidMapsProState {
   const [entitled, setEntitled] = useState(false);
   const [isUpgrading, setUpgrading] = useState(false);
 
-  const isPro = user?.subscription_tier === 'pro' || entitled;
+  const isPro = isPaidTier(user?.subscription_tier) || entitled;
 
   const refreshEntitlement = useCallback(async (): Promise<boolean> => {
     try {
@@ -39,7 +40,7 @@ export function useSolidMapsPro(): SolidMapsProState {
       if (res.priceLabel) setPriceLabel(res.priceLabel);
       if (res.isPro) {
         setEntitled(true);
-        if (user?.subscription_tier !== 'pro') await refresh();
+        if (!isPaidTier(user?.subscription_tier)) await refresh();
       }
       return res.isPro;
     } catch {
@@ -55,7 +56,10 @@ export function useSolidMapsPro(): SolidMapsProState {
   const startUpgrade = useCallback(async () => {
     setUpgrading(true);
     try {
-      const res = await api.createCheckout(window.location.origin);
+      const res = await api.createCheckout({
+        planId: 'solo_pro',
+        returnUrl: window.location.origin,
+      });
       window.location.href = res.checkoutUrl;
     } catch (err) {
       setUpgrading(false);
